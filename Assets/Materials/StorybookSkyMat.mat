@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: StorybookSkyMat
+  m_Shader: {fileID: 4800000, guid: 7f06d58256f2902408803c8d78dfc229, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats: []
+    m_Colors:
+    - _BottomColor: {r: 0.14901961, g: 0.21960784, b: 0.22745098, a: 1}
+    - _HorizonColor: {r: 0.42745098, g: 0.50980395, b: 0.6, a: 1}
+    - _TopColor: {r: 0.16862746, g: 0.23137255, b: 0.32941177, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
