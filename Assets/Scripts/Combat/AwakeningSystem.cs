@@ -1,0 +1,45 @@
+using UnityEngine;
+
+namespace RedHoodSurvivor
+{
+    /// <summary>
+    /// Handles Battle-Tribe Awakening feedback when Spirit reaches 100%.
+    /// </summary>
+    public class AwakeningSystem : MonoBehaviour
+    {
+        void Start()
+        {
+            if (GameLoop.Instance != null)
+            {
+                GameLoop.Instance.AwakeningChanged += OnAwakeningChanged;
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (GameLoop.Instance != null)
+            {
+                GameLoop.Instance.AwakeningChanged -= OnAwakeningChanged;
+            }
+        }
+
+        void OnAwakeningChanged(bool active)
+        {
+            if (!active) return;
+
+            var player = FindAnyObjectByType<RedHoodController>();
+            Vector3 pos = player != null ? player.transform.position : Vector3.zero;
+
+            if (FeelAndVfxManager.Instance != null)
+            {
+                FeelAndVfxManager.Instance.PlayBurst(pos + Vector3.up * 0.8f, Palette.AccentAura, 24, 1.8f, 1.4f);
+                FeelAndVfxManager.Instance.SpawnFloatingText(pos + Vector3.up * 1.9f, "BATTLE TRIBE AWAKENING!", Palette.AccentAura, 1.55f);
+                FeelAndVfxManager.Instance.FireImpulse(0.65f);
+            }
+            if (SynthAudioManager.Instance != null)
+            {
+                SynthAudioManager.Instance.PlayAwakening();
+            }
+        }
+    }
+}

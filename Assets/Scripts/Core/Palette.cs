@@ -33,6 +33,7 @@ namespace RedHoodSurvivor
         // Shadows & Outlines (never pure black)
         public static readonly Color Shadow = Hex("#1E2436");
         public static readonly Color Outline = Hex("#1A1826");
+        public static readonly Color NoEmission = new Color(0f, 0f, 0f, 1f);
 
         // Gameplay Accents
         public static readonly Color AccentXP = Hex("#F6C945");
@@ -55,7 +56,7 @@ namespace RedHoodSurvivor
         public static readonly Color LanternWarm = Hex("#FFB85C");
 
         // UI
-        public static readonly Color UiPanel = Hex("#201B29", 0.90f);
+        public static readonly Color UiPanel = Hex("#201B29", 0.95f);
         public static readonly Color UiPanelLight = Hex("#322A42", 0.96f);
         public static readonly Color UiBorder = Hex("#6F5E85");
         public static readonly Color UiText = Hex("#FAF3E6");
