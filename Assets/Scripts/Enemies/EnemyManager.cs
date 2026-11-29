@@ -98,7 +98,7 @@ namespace RedHoodSurvivor
                 _activeBoss = SpawnWolf(WolfKind.GrannyMidBoss, hpScale);
                 if (FeelAndVfxManager.Instance != null)
                 {
-                    FeelAndVfxManager.Instance.SpawnFloatingText(_player.transform.position + Vector3.up * 2.2f, "GRANNY WOLF APPROACHES!", Palette.AccentDanger, 1.35f);
+                    FeelAndVfxManager.Instance.SpawnFloatingText(_player.transform.position + Vector3.up * 2.2f, "おばあちゃん変装オオカミ出現！", Palette.AccentDanger, 1.35f);
                 }
             }
 
@@ -108,14 +108,14 @@ namespace RedHoodSurvivor
                 _activeBoss = SpawnWolf(WolfKind.AlphaBoss, 1.0f);
                 if (FeelAndVfxManager.Instance != null)
                 {
-                    FeelAndVfxManager.Instance.SpawnFloatingText(_player.transform.position + Vector3.up * 2.4f, "FULL MOON ALPHA WOLF!", Palette.AccentAura, 1.5f);
+                    FeelAndVfxManager.Instance.SpawnFloatingText(_player.transform.position + Vector3.up * 2.4f, "満月の大ボス出現！", Palette.AccentAura, 1.5f);
                 }
             }
 
             // Update active boss HUD status
             if (_activeBoss != null && !_activeBoss.IsDead)
             {
-                string title = _activeBoss.Kind == WolfKind.AlphaBoss ? "BIG BAD ALPHA WOLF" : "DISGUISED GRANNY WOLF";
+                string title = _activeBoss.Kind == WolfKind.AlphaBoss ? "暴風のビッグ・バッド・ウルフ" : "おばあちゃん変装オオカミ";
                 GameLoop.Instance.SetBossStatus(true, title, _activeBoss.CurrentHp / _activeBoss.MaxHp);
             }
             else

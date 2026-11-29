@@ -130,7 +130,7 @@ namespace RedHoodSurvivor
         public bool IdentityReady { get; private set; }
         public string PlayerId { get; private set; } = "";
         public RedHoodProgressData Progress { get; private set; } = new RedHoodProgressData();
-        public string LastRankText { get; private set; } = "Rank: unavailable";
+        public string LastRankText { get; private set; } = "順位: 取得不可";
 
         public event Action ProgressChanged;
 
@@ -307,7 +307,7 @@ namespace RedHoodSurvivor
             await RefreshKillSwitchAsync();
             if (!IdentityReady || !LiveOpsEnabled)
             {
-                LastRankText = "Rank: offline";
+                LastRankText = "順位: オフライン";
                 return;
             }
 
@@ -319,12 +319,12 @@ namespace RedHoodSurvivor
             try
             {
                 var entry = await LeaderboardsService.Instance.AddPlayerScoreAsync(LeaderboardId, kills);
-                LastRankText = entry != null ? $"Rank: #{entry.Rank + 1}" : "Rank: unavailable";
+                LastRankText = entry != null ? $"順位: #{entry.Rank + 1}" : "順位: 取得不可";
             }
             catch (Exception)
             {
                 // Expected if leaderboard resource is not yet deployed in UGS Deployment window
-                LastRankText = "Rank: unavailable";
+                LastRankText = "順位: 取得不可";
             }
         }
 

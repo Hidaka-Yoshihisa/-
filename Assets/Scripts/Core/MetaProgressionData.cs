@@ -175,72 +175,72 @@ namespace RedHoodSurvivor
 
         public static readonly TrainingMeta[] AllTrainings =
         {
-            new TrainingMeta { Kind = TrainingKind.IronFist, Name = "IRON FIST", Description = "+8% Base Damage / Lv", Accent = Palette.RedHoodPrimary },
-            new TrainingMeta { Kind = TrainingKind.GrannysStew, Name = "GRANNY'S STEW", Description = "+15 Max HP / Lv", Accent = Palette.AccentHeal },
-            new TrainingMeta { Kind = TrainingKind.WolfStep, Name = "WOLF STEP", Description = "+5% Move Speed / Lv", Accent = Palette.AccentWind },
-            new TrainingMeta { Kind = TrainingKind.TribeInstinct, Name = "TRIBE INSTINCT", Description = "+10% Mikiri & +15% Counter", Accent = Palette.AccentMikiri },
-            new TrainingMeta { Kind = TrainingKind.AwakenedBlood, Name = "AWAKENED BLOOD", Description = "+12% KI & +8 Start KI", Accent = Palette.AccentAura },
-            new TrainingMeta { Kind = TrainingKind.HarvestBasket, Name = "HARVEST BASKET", Description = "+15% XP & Wolf Pelts", Accent = Palette.AccentXP }
+            new TrainingMeta { Kind = TrainingKind.IronFist, Name = "鉄拳鍛錬", Description = "基礎ダメージ +8% / Lv", Accent = Palette.RedHoodPrimary },
+            new TrainingMeta { Kind = TrainingKind.GrannysStew, Name = "おばあちゃんのシチュー", Description = "最大HP +15 / Lv", Accent = Palette.AccentHeal },
+            new TrainingMeta { Kind = TrainingKind.WolfStep, Name = "狼歩きの足さばき", Description = "移動速度 +5% / Lv", Accent = Palette.AccentWind },
+            new TrainingMeta { Kind = TrainingKind.TribeInstinct, Name = "戦闘民族の勘", Description = "見切り範囲 +10% ＆ 反撃 +15%", Accent = Palette.AccentMikiri },
+            new TrainingMeta { Kind = TrainingKind.AwakenedBlood, Name = "覚醒の血筋", Description = "闘気獲得 +12% ＆ 初期闘気 +8", Accent = Palette.AccentAura },
+            new TrainingMeta { Kind = TrainingKind.HarvestBasket, Name = "収穫バスケット", Description = "獲得XP ＆ 狼の毛皮 +15%", Accent = Palette.AccentXP }
         };
 
         public static readonly StyleMeta[] AllStyles =
         {
             new StyleMeta
             {
-                Id = StyleId.Apprentice, Name = "APPRENTICE", UnlockCost = 0,
+                Id = StyleId.Apprentice, Name = "見習い赤ずきん", UnlockCost = 0,
                 WeaponA = UpgradeKind.WeaponPunch, WeaponB = UpgradeKind.WeaponHoodSweep,
-                PerkLine = "FIST + HOOD  |  +10% Spirit Gain", Accent = Palette.RedHoodPrimary
+                PerkLine = "百裂拳＋赤頭巾 ｜ 闘気獲得 +10%", Accent = Palette.RedHoodPrimary
             },
             new StyleMeta
             {
-                Id = StyleId.Karate, Name = "KARATE", UnlockCost = 120,
+                Id = StyleId.Karate, Name = "空手道着ずきん", UnlockCost = 120,
                 WeaponA = UpgradeKind.WeaponSpinKick, WeaponB = UpgradeKind.WeaponPunch,
-                PerkLine = "KICK + FIST  |  +20% DMG & +25% Knockback", Accent = Palette.AccentAura
+                PerkLine = "旋風脚＋百裂拳 ｜ 攻撃力 +20% ＆ 吹飛 +25%", Accent = Palette.AccentAura
             },
             new StyleMeta
             {
-                Id = StyleId.Shadow, Name = "SHADOW", UnlockCost = 180,
+                Id = StyleId.Shadow, Name = "影狼ずきん", UnlockCost = 180,
                 WeaponA = UpgradeKind.WeaponHoodSweep, WeaponB = UpgradeKind.WeaponKiWave,
-                PerkLine = "HOOD + KI WAVE  |  +15% Speed & +40% Mikiri DMG", Accent = Palette.OutfitShadowTrim
+                PerkLine = "赤頭巾＋気功波 ｜ 移動速度 +15% ＆ 見切り +40%", Accent = Palette.OutfitShadowTrim
             },
             new StyleMeta
             {
-                Id = StyleId.Maid, Name = "GIFT MAID", UnlockCost = 220,
+                Id = StyleId.Maid, Name = "お見舞いメイド", UnlockCost = 220,
                 WeaponA = UpgradeKind.WeaponBasket, WeaponB = UpgradeKind.WeaponWine,
-                PerkLine = "BASKET + WINE  |  +25% Area & +30% Magnet", Accent = Palette.AccentWine
+                PerkLine = "篭＋ワイン ｜ 攻撃範囲 +25% ＆ 磁石 +30%", Accent = Palette.AccentWine
             },
             new StyleMeta
             {
-                Id = StyleId.Golden, Name = "GOLDEN", UnlockCost = 350,
+                Id = StyleId.Golden, Name = "覚醒・黄金ずきん", UnlockCost = 350,
                 WeaponA = UpgradeKind.WeaponKiWave, WeaponB = UpgradeKind.WeaponAura,
-                PerkLine = "KI WAVE + HAKI  |  +4s Awakening & +15% Atk Speed", Accent = Palette.AccentEvoGold
+                PerkLine = "気功波＋覇気 ｜ 覚醒 +4秒 ＆ 攻撃速度 +15%", Accent = Palette.AccentEvoGold
             }
         };
 
         public static readonly OutfitMeta[] AllOutfits =
         {
-            new OutfitMeta { Id = OutfitId.ClassicRed, Name = "CLASSIC RED", UnlockCost = 0, Accent = Palette.RedHoodPrimary },
-            new OutfitMeta { Id = OutfitId.BattleMaid, Name = "BATTLE MAID", UnlockCost = 0, Accent = Palette.OutfitMaidLace },
-            new OutfitMeta { Id = OutfitId.KarateGi, Name = "KARATE GI", UnlockCost = 80, Accent = Palette.OutfitGiWhite },
-            new OutfitMeta { Id = OutfitId.ShadowCloak, Name = "SHADOW CLOAK", UnlockCost = 100, Accent = Palette.OutfitShadowTrim },
-            new OutfitMeta { Id = OutfitId.GoldenChampion, Name = "GOLD CHAMP", UnlockCost = 200, Accent = Palette.OutfitGoldTrim }
+            new OutfitMeta { Id = OutfitId.ClassicRed, Name = "定番赤ずきん", UnlockCost = 0, Accent = Palette.RedHoodPrimary },
+            new OutfitMeta { Id = OutfitId.BattleMaid, Name = "バトルメイド", UnlockCost = 0, Accent = Palette.OutfitMaidLace },
+            new OutfitMeta { Id = OutfitId.KarateGi, Name = "空手道着", UnlockCost = 80, Accent = Palette.OutfitGiWhite },
+            new OutfitMeta { Id = OutfitId.ShadowCloak, Name = "影狼クローク", UnlockCost = 100, Accent = Palette.OutfitShadowTrim },
+            new OutfitMeta { Id = OutfitId.GoldenChampion, Name = "黄金王者", UnlockCost = 200, Accent = Palette.OutfitGoldTrim }
         };
 
         public static readonly HoodColorMeta[] AllHoodColors =
         {
-            new HoodColorMeta { Id = HoodColorId.Crimson, Name = "CRIMSON", Color = Palette.HoodCrimson },
-            new HoodColorMeta { Id = HoodColorId.Midnight, Name = "MIDNIGHT", Color = Palette.HoodMidnight },
-            new HoodColorMeta { Id = HoodColorId.Sakura, Name = "SAKURA", Color = Palette.HoodSakura },
-            new HoodColorMeta { Id = HoodColorId.Snow, Name = "SNOW", Color = Palette.HoodSnow },
-            new HoodColorMeta { Id = HoodColorId.RoyalGold, Name = "ROYAL GOLD", Color = Palette.HoodRoyalGold }
+            new HoodColorMeta { Id = HoodColorId.Crimson, Name = "深紅", Color = Palette.HoodCrimson },
+            new HoodColorMeta { Id = HoodColorId.Midnight, Name = "漆黒", Color = Palette.HoodMidnight },
+            new HoodColorMeta { Id = HoodColorId.Sakura, Name = "桜ピンク", Color = Palette.HoodSakura },
+            new HoodColorMeta { Id = HoodColorId.Snow, Name = "純白", Color = Palette.HoodSnow },
+            new HoodColorMeta { Id = HoodColorId.RoyalGold, Name = "黄金", Color = Palette.HoodRoyalGold }
         };
 
         public static readonly AccessoryMeta[] AllAccessories =
         {
-            new AccessoryMeta { Id = AccessoryId.WickerBasket, Name = "BASKET", UnlockCost = 0, Accent = Palette.RedHoodBasket },
-            new AccessoryMeta { Id = AccessoryId.TwinRibbons, Name = "RIBBONS", UnlockCost = 0, Accent = Palette.AccentDanger },
-            new AccessoryMeta { Id = AccessoryId.BackBaguette, Name = "BAGUETTE", UnlockCost = 70, Accent = Palette.AccentBread },
-            new AccessoryMeta { Id = AccessoryId.MasterHeadband, Name = "HEADBAND", UnlockCost = 90, Accent = Palette.OutfitGoldTrim }
+            new AccessoryMeta { Id = AccessoryId.WickerBasket, Name = "バスケット", UnlockCost = 0, Accent = Palette.RedHoodBasket },
+            new AccessoryMeta { Id = AccessoryId.TwinRibbons, Name = "ツインリボン", UnlockCost = 0, Accent = Palette.AccentDanger },
+            new AccessoryMeta { Id = AccessoryId.BackBaguette, Name = "背負いバゲット", UnlockCost = 70, Accent = Palette.AccentBread },
+            new AccessoryMeta { Id = AccessoryId.MasterHeadband, Name = "達人ハチマキ", UnlockCost = 90, Accent = Palette.OutfitGoldTrim }
         };
 
         public static int GetTrainingCost(int currentLevel)

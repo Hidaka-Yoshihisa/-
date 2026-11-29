@@ -262,7 +262,7 @@ namespace RedHoodSurvivor
         public string GetBuildSummaryText()
         {
             var sb = new StringBuilder();
-            sb.Append("WPN: ");
+            sb.Append("装備: ");
             bool first = true;
             foreach (var w in WeaponDatabase.AllWeapons)
             {
@@ -271,7 +271,7 @@ namespace RedHoodSurvivor
                 if (!first) sb.Append(" | ");
                 first = false;
                 var m = WeaponDatabase.Get(w);
-                sb.Append(m.ShortTag).Append(' ').Append(IsEvolved(w) ? "[EVO]" : $"L{lv}");
+                sb.Append(m.ShortTag).Append(' ').Append(IsEvolved(w) ? "★進化" : $"L{lv}");
             }
             return sb.ToString();
         }

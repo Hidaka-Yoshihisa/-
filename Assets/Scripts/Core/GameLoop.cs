@@ -282,9 +282,9 @@ namespace RedHoodSurvivor
                 LastChestReward = new ChestRewardResult
                 {
                     IsEvolution = true,
-                    Heading = "WEAPON EVOLUTION!",
+                    Heading = "武器進化！",
                     Title = meta.EvolvedName,
-                    RecipeLine = $"{meta.Name} (LV {WeaponDatabase.MaxWeaponLevel})  +  {partner.Name}",
+                    RecipeLine = $"{meta.Name} (LV {WeaponDatabase.MaxWeaponLevel})  ＋  {partner.Name}",
                     Description = meta.EvolvedDesc,
                     Accent = Palette.AccentEvoGold
                 };
@@ -301,9 +301,9 @@ namespace RedHoodSurvivor
                     LastChestReward = new ChestRewardResult
                     {
                         IsEvolution = false,
-                        Heading = "GRANNY'S TREASURE!",
+                        Heading = "おばあちゃんの宝箱！",
                         Title = $"{meta.Name} (LV {lv})",
-                        RecipeLine = "BONUS UPGRADE  +  +30 HP & +30% KI",
+                        RecipeLine = "ボーナス強化  ＋  HP30回復 ＆ 闘気+30%",
                         Description = meta.Description,
                         Accent = Palette.AccentChest
                     };
@@ -313,10 +313,10 @@ namespace RedHoodSurvivor
                     LastChestReward = new ChestRewardResult
                     {
                         IsEvolution = false,
-                        Heading = "GRANNY'S TREASURE!",
-                        Title = "BATTLE-TRIBE FEAST",
-                        RecipeLine = "ALL GEAR MAXED  +  FULL HEAL & AWAKENING BOOST",
-                        Description = "Granny's secret meal restores 50 HP and surges Battle Spirit!",
+                        Heading = "おばあちゃんの宝箱！",
+                        Title = "戦闘民族の満腹ごちそう",
+                        RecipeLine = "全装備MAX  ＋  大幅回復 ＆ 闘気上昇",
+                        Description = "おばあちゃん特製のごちそうでHPが回復し闘気がみなぎる！",
                         Accent = Palette.AccentHeal
                     };
                 }
@@ -477,14 +477,14 @@ namespace RedHoodSurvivor
                 var partner = WeaponDatabase.Get(meta.SynergyPartner);
                 bool hasPartner = combat != null && combat.GetLevel(meta.SynergyPartner) > 0;
                 string hint = hasPartner
-                    ? $"SYNERGY! (+ {partner.Name})"
-                    : $"EVO: + {partner.Name}";
+                    ? $"シナジー！（＋ {partner.Name}）"
+                    : $"進化条件：＋ {partner.Name}";
 
                 var opt = new UpgradeOption
                 {
                     Kind = meta.Kind,
                     Title = meta.Name,
-                    Subtitle = lv == 0 ? $"NEW! {meta.Description}" : meta.Description,
+                    Subtitle = lv == 0 ? $"新装備！ {meta.Description}" : meta.Description,
                     SynergyHint = hint,
                     IsSynergyMatch = hasPartner,
                     Accent = meta.Accent,

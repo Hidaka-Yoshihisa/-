@@ -212,7 +212,7 @@ namespace RedHoodSurvivor
         public void PlayMikiriFeedback(Vector3 pos)
         {
             PlayBurst(pos + Vector3.up * 0.5f, Palette.AccentMikiri, 18, 1.5f, 1.35f);
-            SpawnFloatingText(pos + Vector3.up * 1.4f, "MIKIRI!", Palette.AccentMikiri, 1.3f);
+            SpawnFloatingText(pos + Vector3.up * 1.4f, "見切り！", Palette.AccentMikiri, 1.3f);
             FireImpulse(ImpulseStrengthMikiri);
             if (GameLoop.Instance != null) GameLoop.Instance.RequestHitStop(0.065f);
         }

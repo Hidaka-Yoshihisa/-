@@ -246,7 +246,7 @@ namespace RedHoodSurvivor
 
             if (_hubPeltsText != null)
             {
-                _hubPeltsText.text = $"WOLF PELTS: {p.wolfPelts}P   |   CLEARS: {p.totalClears}";
+                _hubPeltsText.text = $"狼の毛皮: {p.wolfPelts}P   |   クリア: {p.totalClears}回";
             }
 
             StyleId activeStyle = (StyleId)p.selectedStyle;
@@ -271,11 +271,11 @@ namespace RedHoodSurvivor
 
                 if (_trainTitleTexts[i] != null)
                 {
-                    _trainTitleTexts[i].text = $"{t.Name}   LV {lv}/{MetaProgressionDatabase.MaxTrainingLevel}";
+                    _trainTitleTexts[i].text = $"{t.Name}  LV {lv}/{MetaProgressionDatabase.MaxTrainingLevel}";
                 }
                 if (_trainBtnLabels[i] != null)
                 {
-                    _trainBtnLabels[i].text = maxed ? "MAXED" : $"TRAIN ({cost}P)";
+                    _trainBtnLabels[i].text = maxed ? "MAX" : $"特訓 ({cost}P)";
                 }
                 if (_trainBtnBgs[i] != null)
                 {
@@ -293,7 +293,7 @@ namespace RedHoodSurvivor
                 bool equipped = activeStyle == s.Id;
                 if (_styleBtnLabels[i] != null)
                 {
-                    string status = equipped ? "[ACTIVE]" : (unlocked ? "SELECT" : $"{s.UnlockCost}P");
+                    string status = equipped ? "[使用中]" : (unlocked ? "選択" : $"{s.UnlockCost}P");
                     _styleBtnLabels[i].text = $"{s.Name}\n{status}";
                 }
                 if (_styleBtnBgs[i] != null)
@@ -306,7 +306,7 @@ namespace RedHoodSurvivor
 
             if (_hubStyleInfoText != null)
             {
-                _hubStyleInfoText.text = $"ACTIVE STYLE: {styleMeta.Name}  --  {styleMeta.PerkLine}";
+                _hubStyleInfoText.text = $"選択中の流派: {styleMeta.Name}  —  {styleMeta.PerkLine}";
                 _hubStyleInfoText.color = styleMeta.Accent;
             }
 
@@ -318,7 +318,7 @@ namespace RedHoodSurvivor
                 bool equipped = loadout.Outfit == o.Id;
                 if (_outfitBtnLabels[i] != null)
                 {
-                    string status = equipped ? "[ON]" : (unlocked ? "WEAR" : $"{o.UnlockCost}P");
+                    string status = equipped ? "[装備中]" : (unlocked ? "着る" : $"{o.UnlockCost}P");
                     _outfitBtnLabels[i].text = $"{o.Name}\n{status}";
                 }
                 if (_outfitBtnBgs[i] != null)
@@ -336,7 +336,7 @@ namespace RedHoodSurvivor
                 bool equipped = loadout.HoodColor == h.Id;
                 if (_hoodBtnLabels[i] != null)
                 {
-                    _hoodBtnLabels[i].text = equipped ? $"{h.Name}\n[ON]" : h.Name;
+                    _hoodBtnLabels[i].text = equipped ? $"{h.Name}\n[装備中]" : h.Name;
                     bool bright = h.Id == HoodColorId.Snow || h.Id == HoodColorId.Sakura || h.Id == HoodColorId.RoyalGold;
                     _hoodBtnLabels[i].color = bright ? Palette.Shadow : Palette.UiText;
                 }
@@ -354,7 +354,7 @@ namespace RedHoodSurvivor
                 bool equipped = loadout.Accessory == a.Id;
                 if (_accBtnLabels[i] != null)
                 {
-                    string status = equipped ? "[ON]" : (unlocked ? "WEAR" : $"{a.UnlockCost}P");
+                    string status = equipped ? "[装備中]" : (unlocked ? "着る" : $"{a.UnlockCost}P");
                     _accBtnLabels[i].text = $"{a.Name}\n{status}";
                 }
                 if (_accBtnBgs[i] != null)
@@ -374,8 +374,8 @@ namespace RedHoodSurvivor
             if (_goalTimerText != null)
             {
                 _goalTimerText.text = loop.BossSpawned
-                    ? "GOAL: DEFEAT THE BOSS!"
-                    : $"SURVIVE {min:00}:{sec:00}  |  DEFEAT ALPHA WOLF";
+                    ? "目標：ボスを撃破せよ！"
+                    : $"生存目標 {min:00}:{sec:00}  |  大ボスを倒せ";
             }
 
             if (_bossBarGroup != null)
@@ -461,7 +461,7 @@ namespace RedHoodSurvivor
         {
             if (_statsText != null)
             {
-                _statsText.text = $"KILLS {kills}   |   MIKIRI {mikiri}";
+                _statsText.text = $"撃破 {kills}   |   見切り {mikiri}";
             }
         }
 
@@ -483,14 +483,14 @@ namespace RedHoodSurvivor
                 var p = FindAnyObjectByType<RedHoodController>();
                 FeelAndVfxManager.Instance.PlayLevelUpConfetti(p != null ? p.transform.position : Vector3.zero);
             }
-            TriggerMilestoneBanner($"LEVEL {newLevel}!", Palette.AccentXP);
+            TriggerMilestoneBanner($"レベル {newLevel}！", Palette.AccentXP);
         }
 
         void OnAwakeningChanged(bool active)
         {
             if (active)
             {
-                TriggerMilestoneBanner("BATTLE TRIBE AWAKENING!", Palette.AccentAura);
+                TriggerMilestoneBanner("戦闘民族覚醒！", Palette.AccentAura);
             }
         }
 
@@ -575,7 +575,7 @@ namespace RedHoodSurvivor
 
             if (reward.IsEvolution)
             {
-                TriggerMilestoneBanner("WEAPON EVOLVED!", Palette.AccentEvoGold);
+                TriggerMilestoneBanner("武器進化！", Palette.AccentEvoGold);
             }
         }
 
@@ -599,18 +599,18 @@ namespace RedHoodSurvivor
 
             if (_endHeadingText != null)
             {
-                _endHeadingText.text = won ? "FOREST CLEARED! ALPHA DEFEATED!" : "FALLEN IN THE FOREST";
+                _endHeadingText.text = won ? "森を制覇！大ボス撃破！" : "森で力尽きた…";
                 _endHeadingText.color = won ? Palette.AccentXP : Palette.AccentDanger;
             }
             if (_endStatsText != null && loop != null)
             {
                 int m = Mathf.FloorToInt(loop.ElapsedSeconds / 60f);
                 int s = Mathf.FloorToInt(loop.ElapsedSeconds % 60f);
-                _endStatsText.text = $"TIME: {m:00}:{s:00}   |   LEVEL: {loop.Level}   |   +{peltsEarned} WOLF PELTS\nKILLS: {loop.KillCount}   |   MIKIRI COUNTERS: {loop.MikiriCount}";
+                _endStatsText.text = $"時間: {m:00}:{s:00}   |   LV: {loop.Level}   |   +{peltsEarned} 毛皮\n撃破数: {loop.KillCount}   |   見切り回数: {loop.MikiriCount}";
             }
-            if (_endRankText != null) _endRankText.text = "Saving progress...";
+            if (_endRankText != null) _endRankText.text = "セーブ中...";
 
-            TriggerMilestoneBanner(won ? "VICTORY!" : "DEFEATED", won ? Palette.AccentXP : Palette.AccentDanger);
+            TriggerMilestoneBanner(won ? "勝利！" : "敗北…", won ? Palette.AccentXP : Palette.AccentDanger);
             if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayMilestone();
 
             if (LiveServicesBootstrap.Instance != null && loop != null)
@@ -618,7 +618,7 @@ namespace RedHoodSurvivor
                 await LiveServicesBootstrap.Instance.RecordRunEndAsync(loop.KillCount, loop.Level, loop.MikiriCount, won, peltsEarned);
                 if (_endRankText != null)
                 {
-                    _endRankText.text = $"{LiveServicesBootstrap.Instance.LastRankText}   |   TOTAL PELTS: {LiveServicesBootstrap.Instance.Progress.wolfPelts}P   |   BEST: {LiveServicesBootstrap.Instance.Progress.bestKills}";
+                    _endRankText.text = $"{LiveServicesBootstrap.Instance.LastRankText}   |   所持毛皮: {LiveServicesBootstrap.Instance.Progress.wolfPelts}P   |   最高撃破: {LiveServicesBootstrap.Instance.Progress.bestKills}";
                 }
             }
         }
@@ -646,14 +646,14 @@ namespace RedHoodSurvivor
             // 1. Title screen (open 3D forest backdrop)
             _titlePanel = CreatePanel("TitlePanel", transform, Vector2.zero, Vector2.one, new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.08f), false);
             var titleScrim = CreatePanel("TitleScrim", _titlePanel.transform, new Vector2(0.18f, 0.66f), new Vector2(0.82f, 0.90f), new Color(Palette.UiPanel.r, Palette.UiPanel.g, Palette.UiPanel.b, 0.78f), true);
-            var titleHeading = CreateStyledText("TitleText", titleScrim.transform, "LITTLE RED FIST", 74f, Palette.RedHoodPrimary, TextAlignmentOptions.Center);
+            var titleHeading = CreateStyledText("TitleText", titleScrim.transform, "戦闘民族の赤ずきん", 72f, Palette.RedHoodPrimary, TextAlignmentOptions.Center);
             Stretch(titleHeading.rectTransform, new Vector2(0.05f, 0.36f), new Vector2(0.95f, 0.92f));
-            var titleSub = CreateStyledText("TitleSub", titleScrim.transform, "BATTLE-TRIBE RED HOOD SURVIVOR", 26f, Palette.AccentXP, TextAlignmentOptions.Center);
+            var titleSub = CreateStyledText("TitleSub", titleScrim.transform, "LITTLE RED FIST  -  3Dサバイバーアクション", 26f, Palette.AccentXP, TextAlignmentOptions.Center);
             Stretch(titleSub.rectTransform, new Vector2(0.05f, 0.10f), new Vector2(0.95f, 0.38f));
 
             var promptScrim = CreatePanel("PromptScrim", _titlePanel.transform, new Vector2(0.22f, 0.14f), new Vector2(0.78f, 0.24f), new Color(Palette.UiPanel.r, Palette.UiPanel.g, Palette.UiPanel.b, 0.72f), true);
-            _titlePrompt = CreateStyledText("PromptText", promptScrim.transform, "PRESS ANY KEY OR CLICK TO ENTER", 26f, Palette.UiText, TextAlignmentOptions.Center);
-            _titlePrompt.characterSpacing = 5f;
+            _titlePrompt = CreateStyledText("PromptText", promptScrim.transform, "キー入力またはクリックで開始", 28f, Palette.UiText, TextAlignmentOptions.Center);
+            _titlePrompt.characterSpacing = 2f;
             Stretch(_titlePrompt.rectTransform, Vector2.zero, Vector2.one);
 
             // 1b. Granny's House Hub Screen
@@ -663,12 +663,12 @@ namespace RedHoodSurvivor
             _hudPanel = CreatePanel("HudPanel", transform, Vector2.zero, Vector2.one, new Color(0f, 0f, 0f, 0f), false);
 
             var goalBox = CreatePanel("GoalBox", _hudPanel.transform, new Vector2(0.30f, 0.91f), new Vector2(0.70f, 0.975f), Palette.UiPanel, true);
-            _goalTimerText = CreateStyledText("GoalText", goalBox.transform, "SURVIVE 03:00  |  DEFEAT ALPHA WOLF", 24f, Palette.UiText, TextAlignmentOptions.Center);
+            _goalTimerText = CreateStyledText("GoalText", goalBox.transform, "生存目標 03:00  |  大ボスを倒せ", 24f, Palette.UiText, TextAlignmentOptions.Center);
             Stretch(_goalTimerText.rectTransform, Vector2.zero, Vector2.one);
 
             _bossBarGroup = CreatePanel("BossBarGroup", _hudPanel.transform, new Vector2(0.28f, 0.84f), new Vector2(0.72f, 0.90f), Palette.UiPanel, true);
             _bossBarFill = CreateBar("BossBarFill", _bossBarGroup.transform, new Vector2(0.02f, 0.15f), new Vector2(0.98f, 0.48f), Palette.AccentDanger);
-            _bossNameText = CreateStyledText("BossName", _bossBarGroup.transform, "BOSS", 20f, Palette.AccentXP, TextAlignmentOptions.Center);
+            _bossNameText = CreateStyledText("BossName", _bossBarGroup.transform, "ボス", 20f, Palette.AccentXP, TextAlignmentOptions.Center);
             Stretch(_bossNameText.rectTransform, new Vector2(0.02f, 0.50f), new Vector2(0.98f, 0.96f));
             _bossBarGroup.SetActive(false);
 
@@ -685,28 +685,31 @@ namespace RedHoodSurvivor
             _xpFill = CreateBar("XpFill", leftCard.transform, new Vector2(0.20f, 0.31f), new Vector2(0.94f, 0.46f), Palette.AccentXP);
             _xpFill.fillAmount = 0f;
 
-            var spLabel = CreateStyledText("SpiritLabel", leftCard.transform, "KI", 18f, Palette.UiTextMuted, TextAlignmentOptions.Left);
+            var spLabel = CreateStyledText("SpiritLabel", leftCard.transform, "闘気", 18f, Palette.UiTextMuted, TextAlignmentOptions.Left);
             Stretch(spLabel.rectTransform, new Vector2(0.06f, 0.08f), new Vector2(0.20f, 0.27f));
             _spiritFill = CreateBar("SpiritFill", leftCard.transform, new Vector2(0.20f, 0.10f), new Vector2(0.94f, 0.25f), Palette.AccentMikiri);
             _spiritFill.fillAmount = 0f;
 
             var rightCard = CreatePanel("StatsCard", _hudPanel.transform, new Vector2(0.71f, 0.80f), new Vector2(0.98f, 0.97f), Palette.UiPanel, true);
-            _statsText = CreateStyledText("StatsText", rightCard.transform, "KILLS 0   |   MIKIRI 0", 22f, Palette.UiText, TextAlignmentOptions.Right);
+            _statsText = CreateStyledText("StatsText", rightCard.transform, "撃破 0   |   見切り 0", 22f, Palette.UiText, TextAlignmentOptions.Right);
             Stretch(_statsText.rectTransform, new Vector2(0.06f, 0.56f), new Vector2(0.94f, 0.94f));
-            _buildSummaryText = CreateStyledText("BuildSummaryText", rightCard.transform, "WPN: FIST L1 | HOOD L1", 15f, Palette.AccentXP, TextAlignmentOptions.Left);
+            _buildSummaryText = CreateStyledText("BuildSummaryText", rightCard.transform, "装備: 百裂拳 L1 | 赤頭巾 L1", 15f, Palette.AccentXP, TextAlignmentOptions.Left);
+            _buildSummaryText.enableAutoSizing = true;
+            _buildSummaryText.fontSizeMin = 11f;
+            _buildSummaryText.fontSizeMax = 15f;
             Stretch(_buildSummaryText.rectTransform, new Vector2(0.06f, 0.08f), new Vector2(0.64f, 0.54f));
             CreateGlyphIcon("IconFist", rightCard.transform, new Vector2(0.66f, 0.14f), new Vector2(0.74f, 0.48f), UiSpriteFactory.FistGlyph(), Palette.RedHoodPrimary);
             CreateGlyphIcon("IconHood", rightCard.transform, new Vector2(0.77f, 0.14f), new Vector2(0.85f, 0.48f), UiSpriteFactory.HoodGlyph(), Palette.AccentDanger);
             CreateGlyphIcon("IconMikiri", rightCard.transform, new Vector2(0.88f, 0.14f), new Vector2(0.96f, 0.48f), UiSpriteFactory.StarGlyph(), Palette.AccentMikiri);
 
             // Milestone Banner
-            _bannerText = CreateStyledText("MilestoneBanner", transform, "LEVEL 2!", 56f, Palette.AccentXP, TextAlignmentOptions.Center);
+            _bannerText = CreateStyledText("MilestoneBanner", transform, "レベル 2！", 56f, Palette.AccentXP, TextAlignmentOptions.Center);
             Stretch(_bannerText.rectTransform, new Vector2(0.15f, 0.78f), new Vector2(0.85f, 0.89f));
             _bannerText.gameObject.SetActive(false);
 
             // 3. Level-Up 3-Choice Modal
             _levelUpPanel = CreatePanel("LevelUpPanel", transform, Vector2.zero, Vector2.one, new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.68f), false);
-            var luHeader = CreateStyledText("LuHeader", _levelUpPanel.transform, "LEVEL UP! CHOOSE AN UPGRADE (1 / 2 / 3)", 36f, Palette.AccentXP, TextAlignmentOptions.Center);
+            var luHeader = CreateStyledText("LuHeader", _levelUpPanel.transform, "レベルアップ！強化を選択 (1 / 2 / 3)", 36f, Palette.AccentXP, TextAlignmentOptions.Center);
             Stretch(luHeader.rectTransform, new Vector2(0.15f, 0.67f), new Vector2(0.85f, 0.77f));
 
             for (int i = 0; i < 3; i++)
@@ -721,15 +724,21 @@ namespace RedHoodSurvivor
                 var accentBar = CreatePanel($"Accent_{i}", card.transform, new Vector2(0.08f, 0.86f), new Vector2(0.92f, 0.93f), Palette.RedHoodPrimary, false).GetComponent<Image>();
                 _choiceAccents[i] = accentBar;
 
-                var cTitle = CreateStyledText($"ChoiceTitle_{i}", card.transform, "UPGRADE", 21f, Palette.UiText, TextAlignmentOptions.Center);
+                var cTitle = CreateStyledText($"ChoiceTitle_{i}", card.transform, "強化", 21f, Palette.UiText, TextAlignmentOptions.Center);
+                cTitle.enableAutoSizing = true;
+                cTitle.fontSizeMin = 14f;
+                cTitle.fontSizeMax = 21f;
                 Stretch(cTitle.rectTransform, new Vector2(0.06f, 0.54f), new Vector2(0.94f, 0.83f));
                 _choiceTitles[i] = cTitle;
 
-                var cDesc = CreateStyledText($"ChoiceDesc_{i}", card.transform, "Description", 19f, Palette.UiTextMuted, TextAlignmentOptions.Center);
+                var cDesc = CreateStyledText($"ChoiceDesc_{i}", card.transform, "説明", 19f, Palette.UiTextMuted, TextAlignmentOptions.Center);
                 Stretch(cDesc.rectTransform, new Vector2(0.08f, 0.24f), new Vector2(0.92f, 0.52f));
                 _choiceDescs[i] = cDesc;
 
-                var cSyn = CreateStyledText($"ChoiceSynergy_{i}", card.transform, "EVO", 16f, Palette.AccentEvoGold, TextAlignmentOptions.Center);
+                var cSyn = CreateStyledText($"ChoiceSynergy_{i}", card.transform, "進化", 16f, Palette.AccentEvoGold, TextAlignmentOptions.Center);
+                cSyn.enableAutoSizing = true;
+                cSyn.fontSizeMin = 12f;
+                cSyn.fontSizeMax = 16f;
                 Stretch(cSyn.rectTransform, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.22f));
                 _choiceSynergies[i] = cSyn;
             }
@@ -741,47 +750,47 @@ namespace RedHoodSurvivor
             var chestBgCol = new Color(Palette.UiPanel.r, Palette.UiPanel.g, Palette.UiPanel.b, 1f);
             var chestBox = CreatePanel("ChestBox", chestTrim.transform, new Vector2(0.015f, 0.022f), new Vector2(0.985f, 0.978f), chestBgCol, true);
 
-            _chestHeadingText = CreateStyledText("ChestHeading", chestBox.transform, "WEAPON EVOLUTION!", 38f, Palette.AccentEvoGold, TextAlignmentOptions.Center);
+            _chestHeadingText = CreateStyledText("ChestHeading", chestBox.transform, "武器進化！", 38f, Palette.AccentEvoGold, TextAlignmentOptions.Center);
             Stretch(_chestHeadingText.rectTransform, new Vector2(0.06f, 0.74f), new Vector2(0.94f, 0.94f));
 
-            _chestRecipeText = CreateStyledText("ChestRecipe", chestBox.transform, "HUNDRED FISTS + RAPID STRIKE", 22f, Palette.UiTextMuted, TextAlignmentOptions.Center);
+            _chestRecipeText = CreateStyledText("ChestRecipe", chestBox.transform, "百裂パンチラッシュ ＋ 連撃の心得", 22f, Palette.UiTextMuted, TextAlignmentOptions.Center);
             Stretch(_chestRecipeText.rectTransform, new Vector2(0.06f, 0.60f), new Vector2(0.94f, 0.74f));
 
-            _chestTitleText = CreateStyledText("ChestTitle", chestBox.transform, "METEOR THOUSAND FISTS", 42f, Palette.AccentEvoGold, TextAlignmentOptions.Center);
+            _chestTitleText = CreateStyledText("ChestTitle", chestBox.transform, "流星・千烈拳", 42f, Palette.AccentEvoGold, TextAlignmentOptions.Center);
             Stretch(_chestTitleText.rectTransform, new Vector2(0.06f, 0.40f), new Vector2(0.94f, 0.60f));
 
-            _chestDescText = CreateStyledText("ChestDesc", chestBox.transform, "Evolution effect description", 24f, Palette.UiText, TextAlignmentOptions.Center);
+            _chestDescText = CreateStyledText("ChestDesc", chestBox.transform, "進化効果の説明", 24f, Palette.UiText, TextAlignmentOptions.Center);
             Stretch(_chestDescText.rectTransform, new Vector2(0.08f, 0.23f), new Vector2(0.92f, 0.40f));
 
-            CreateUiButton("ChestContinueBtn", chestBox.transform, "CONTINUE (SPACE / CLICK)", new Vector2(0.22f, 0.06f), new Vector2(0.78f, 0.20f), Palette.RedHoodPrimary, CloseChestModal);
+            CreateUiButton("ChestContinueBtn", chestBox.transform, "続ける (SPACE / クリック)", new Vector2(0.22f, 0.06f), new Vector2(0.78f, 0.20f), Palette.RedHoodPrimary, CloseChestModal);
 
             // 4. Pause Panel (with Music & SFX sliders)
             _pausePanel = CreatePanel("PausePanel", transform, Vector2.zero, Vector2.one, new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.72f), false);
             var pauseBox = CreatePanel("PauseBox", _pausePanel.transform, new Vector2(0.31f, 0.16f), new Vector2(0.69f, 0.84f), Palette.UiPanel, true);
-            var pauseTitle = CreateStyledText("PauseTitle", pauseBox.transform, "PAUSED", 42f, Palette.AccentXP, TextAlignmentOptions.Center);
+            var pauseTitle = CreateStyledText("PauseTitle", pauseBox.transform, "一時停止", 42f, Palette.AccentXP, TextAlignmentOptions.Center);
             Stretch(pauseTitle.rectTransform, new Vector2(0.1f, 0.80f), new Vector2(0.9f, 0.95f));
 
-            CreateVolumeSlider(pauseBox.transform, "MUSIC", new Vector2(0.10f, 0.66f), new Vector2(0.90f, 0.75f), 0.65f, v => SynthAudioManager.Instance?.SetMusicVolume(v));
-            CreateVolumeSlider(pauseBox.transform, "SFX", new Vector2(0.10f, 0.54f), new Vector2(0.90f, 0.63f), 0.80f, v => SynthAudioManager.Instance?.SetSfxVolume(v));
+            CreateVolumeSlider(pauseBox.transform, "BGM", new Vector2(0.10f, 0.66f), new Vector2(0.90f, 0.75f), 0.65f, v => SynthAudioManager.Instance?.SetMusicVolume(v));
+            CreateVolumeSlider(pauseBox.transform, "SE", new Vector2(0.10f, 0.54f), new Vector2(0.90f, 0.63f), 0.80f, v => SynthAudioManager.Instance?.SetSfxVolume(v));
 
-            CreateUiButton("ResumeBtn", pauseBox.transform, "RESUME", new Vector2(0.18f, 0.37f), new Vector2(0.82f, 0.48f), Palette.AccentHeal, () => GameLoop.Instance?.TogglePause());
-            CreateUiButton("PauseHubBtn", pauseBox.transform, "GRANNY'S HOUSE", new Vector2(0.18f, 0.22f), new Vector2(0.82f, 0.33f), Palette.AccentChest, () => GameLoop.Instance?.ReturnToHub());
-            CreateUiButton("RestartBtn", pauseBox.transform, "RESTART RUN", new Vector2(0.18f, 0.07f), new Vector2(0.82f, 0.18f), Palette.RedHoodPrimary, () => GameLoop.Instance?.PlayAgainImmediate());
+            CreateUiButton("ResumeBtn", pauseBox.transform, "ゲーム再開", new Vector2(0.18f, 0.37f), new Vector2(0.82f, 0.48f), Palette.AccentHeal, () => GameLoop.Instance?.TogglePause());
+            CreateUiButton("PauseHubBtn", pauseBox.transform, "おばあちゃんの家へ", new Vector2(0.18f, 0.22f), new Vector2(0.82f, 0.33f), Palette.AccentChest, () => GameLoop.Instance?.ReturnToHub());
+            CreateUiButton("RestartBtn", pauseBox.transform, "最初からやり直す", new Vector2(0.18f, 0.07f), new Vector2(0.82f, 0.18f), Palette.RedHoodPrimary, () => GameLoop.Instance?.PlayAgainImmediate());
 
             // 5. End Screen (Won / Lost)
             _endPanel = CreatePanel("EndPanel", transform, Vector2.zero, Vector2.one, new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.78f), false);
             var endBox = CreatePanel("EndBox", _endPanel.transform, new Vector2(0.22f, 0.18f), new Vector2(0.78f, 0.82f), Palette.UiPanel, true);
-            _endHeadingText = CreateStyledText("EndHeading", endBox.transform, "VICTORY!", 44f, Palette.AccentXP, TextAlignmentOptions.Center);
+            _endHeadingText = CreateStyledText("EndHeading", endBox.transform, "勝利！", 44f, Palette.AccentXP, TextAlignmentOptions.Center);
             Stretch(_endHeadingText.rectTransform, new Vector2(0.06f, 0.70f), new Vector2(0.94f, 0.93f));
 
-            _endStatsText = CreateStyledText("EndStats", endBox.transform, "STATS", 26f, Palette.UiText, TextAlignmentOptions.Center);
+            _endStatsText = CreateStyledText("EndStats", endBox.transform, "リザルト", 26f, Palette.UiText, TextAlignmentOptions.Center);
             Stretch(_endStatsText.rectTransform, new Vector2(0.06f, 0.42f), new Vector2(0.94f, 0.68f));
 
-            _endRankText = CreateStyledText("EndRank", endBox.transform, "Saving progress...", 21f, Palette.AccentMikiri, TextAlignmentOptions.Center);
+            _endRankText = CreateStyledText("EndRank", endBox.transform, "セーブ中...", 21f, Palette.AccentMikiri, TextAlignmentOptions.Center);
             Stretch(_endRankText.rectTransform, new Vector2(0.06f, 0.27f), new Vector2(0.94f, 0.40f));
 
-            CreateUiButton("EndHubBtn", endBox.transform, "GRANNY'S HOUSE", new Vector2(0.08f, 0.08f), new Vector2(0.48f, 0.23f), Palette.AccentChest, () => GameLoop.Instance?.ReturnToHub());
-            CreateUiButton("EndRestartBtn", endBox.transform, "PLAY AGAIN", new Vector2(0.52f, 0.08f), new Vector2(0.92f, 0.23f), Palette.RedHoodPrimary, () => GameLoop.Instance?.PlayAgainImmediate());
+            CreateUiButton("EndHubBtn", endBox.transform, "おばあちゃんの家", new Vector2(0.08f, 0.08f), new Vector2(0.48f, 0.23f), Palette.AccentChest, () => GameLoop.Instance?.ReturnToHub());
+            CreateUiButton("EndRestartBtn", endBox.transform, "もう一度遊ぶ", new Vector2(0.52f, 0.08f), new Vector2(0.92f, 0.23f), Palette.RedHoodPrimary, () => GameLoop.Instance?.PlayAgainImmediate());
 
             // Flash & Fade overlays
             _flashOverlay = CreatePanel("FlashOverlay", transform, Vector2.zero, Vector2.one, new Color(Palette.AccentXP.r, Palette.AccentXP.g, Palette.AccentXP.b, 0f), false).GetComponent<Image>();
@@ -797,24 +806,27 @@ namespace RedHoodSurvivor
 
             // Top-left header + Pelt counter above 3D showcase
             var leftTop = CreatePanel("HubLeftTop", _hubPanel.transform, new Vector2(0.02f, 0.85f), new Vector2(0.38f, 0.96f), Palette.UiPanel, true);
-            var hubTitle = CreateStyledText("HubTitle", leftTop.transform, "GRANNY'S HOUSE", 28f, Palette.AccentXP, TextAlignmentOptions.Left);
+            var hubTitle = CreateStyledText("HubTitle", leftTop.transform, "おばあちゃんの家", 28f, Palette.AccentXP, TextAlignmentOptions.Left);
             Stretch(hubTitle.rectTransform, new Vector2(0.06f, 0.50f), new Vector2(0.94f, 0.94f));
-            _hubPeltsText = CreateStyledText("HubPelts", leftTop.transform, "WOLF PELTS: 0P   |   CLEARS: 0", 20f, Palette.UiText, TextAlignmentOptions.Left);
+            _hubPeltsText = CreateStyledText("HubPelts", leftTop.transform, "狼の毛皮: 0P   |   クリア: 0回", 20f, Palette.UiText, TextAlignmentOptions.Left);
             Stretch(_hubPeltsText.rectTransform, new Vector2(0.06f, 0.08f), new Vector2(0.94f, 0.48f));
 
             // Bottom-left preview controls & loadout summary
             var leftBot = CreatePanel("HubLeftBot", _hubPanel.transform, new Vector2(0.02f, 0.04f), new Vector2(0.38f, 0.16f), Palette.UiPanel, true);
-            _hubPreviewSummary = CreateStyledText("HubPreviewSummary", leftBot.transform, "APPRENTICE  |  CLASSIC RED  |  CRIMSON", 15f, Palette.UiText, TextAlignmentOptions.Center);
+            _hubPreviewSummary = CreateStyledText("HubPreviewSummary", leftBot.transform, "見習い赤ずきん  |  定番赤ずきん  |  深紅", 15f, Palette.UiText, TextAlignmentOptions.Center);
+            _hubPreviewSummary.enableAutoSizing = true;
+            _hubPreviewSummary.fontSizeMin = 11f;
+            _hubPreviewSummary.fontSizeMax = 15f;
             Stretch(_hubPreviewSummary.rectTransform, new Vector2(0.04f, 0.52f), new Vector2(0.96f, 0.94f));
-            CreateUiButton("TurnLeftBtn", leftBot.transform, "< TURN", new Vector2(0.05f, 0.08f), new Vector2(0.48f, 0.48f), Palette.UiPanelLight, () => FindAnyObjectByType<RedHoodAnimator>()?.RotateHubPreview(-45f), 18f);
-            CreateUiButton("TurnRightBtn", leftBot.transform, "TURN >", new Vector2(0.52f, 0.08f), new Vector2(0.95f, 0.48f), Palette.UiPanelLight, () => FindAnyObjectByType<RedHoodAnimator>()?.RotateHubPreview(45f), 18f);
+            CreateUiButton("TurnLeftBtn", leftBot.transform, "< 回転", new Vector2(0.05f, 0.08f), new Vector2(0.48f, 0.48f), Palette.UiPanelLight, () => FindAnyObjectByType<RedHoodAnimator>()?.RotateHubPreview(-45f), 18f);
+            CreateUiButton("TurnRightBtn", leftBot.transform, "回転 >", new Vector2(0.52f, 0.08f), new Vector2(0.95f, 0.48f), Palette.UiPanelLight, () => FindAnyObjectByType<RedHoodAnimator>()?.RotateHubPreview(45f), 18f);
 
             // Right Hub Panel
             var rightBox = CreatePanel("HubRightPanel", _hubPanel.transform, new Vector2(0.41f, 0.04f), new Vector2(0.98f, 0.96f), Palette.UiPanel, true);
 
             // Top Tabs
-            _tabTrainingBg = CreateUiButton("TabTrainingBtn", rightBox.transform, "[1] GRANNY'S TRAINING", new Vector2(0.02f, 0.89f), new Vector2(0.49f, 0.97f), Palette.RedHoodPrimary, () => SetHubTab(0), 21f);
-            _tabDressupBg = CreateUiButton("TabDressupBtn", rightBox.transform, "[2] STYLE & DRESS-UP", new Vector2(0.51f, 0.89f), new Vector2(0.98f, 0.97f), Palette.UiPanelLight, () => SetHubTab(1), 21f);
+            _tabTrainingBg = CreateUiButton("TabTrainingBtn", rightBox.transform, "[1] おばあちゃんの特訓", new Vector2(0.02f, 0.89f), new Vector2(0.49f, 0.97f), Palette.RedHoodPrimary, () => SetHubTab(0), 21f);
+            _tabDressupBg = CreateUiButton("TabDressupBtn", rightBox.transform, "[2] 流派・着せ替え", new Vector2(0.51f, 0.89f), new Vector2(0.98f, 0.97f), Palette.UiPanelLight, () => SetHubTab(1), 21f);
 
             // Tab 0: Training (2x3 grid)
             _hubTrainingTab = CreatePanel("HubTrainingTab", rightBox.transform, new Vector2(0.02f, 0.14f), new Vector2(0.98f, 0.87f), new Color(0f, 0f, 0f, 0f), false);
@@ -831,16 +843,22 @@ namespace RedHoodSurvivor
                 var card = CreatePanel($"TrainCard_{i}", _hubTrainingTab.transform, new Vector2(xMin, yMin), new Vector2(xMax, yMax), Palette.UiPanelLight, true);
                 CreatePanel($"TrainAccent_{i}", card.transform, new Vector2(0.06f, 0.88f), new Vector2(0.94f, 0.95f), t.Accent, false);
 
-                var titleTxt = CreateStyledText($"TrainTitle_{i}", card.transform, $"{t.Name}   LV 0/5", 19f, Palette.UiText, TextAlignmentOptions.Left);
+                var titleTxt = CreateStyledText($"TrainTitle_{i}", card.transform, $"{t.Name}  LV 0/5", 19f, Palette.UiText, TextAlignmentOptions.Left);
+                titleTxt.enableAutoSizing = true;
+                titleTxt.fontSizeMin = 13f;
+                titleTxt.fontSizeMax = 19f;
                 Stretch(titleTxt.rectTransform, new Vector2(0.06f, 0.62f), new Vector2(0.94f, 0.86f));
                 _trainTitleTexts[i] = titleTxt;
 
                 var descTxt = CreateStyledText($"TrainDesc_{i}", card.transform, t.Description, 16f, Palette.UiTextMuted, TextAlignmentOptions.Left);
+                descTxt.enableAutoSizing = true;
+                descTxt.fontSizeMin = 12f;
+                descTxt.fontSizeMax = 16f;
                 Stretch(descTxt.rectTransform, new Vector2(0.06f, 0.36f), new Vector2(0.94f, 0.60f));
 
                 TrainingKind kindCopy = t.Kind;
                 _trainBtnBgs[i] = CreateUiButtonWithLabel(
-                    $"TrainBtn_{i}", card.transform, "TRAIN (40P)",
+                    $"TrainBtn_{i}", card.transform, "特訓 (40P)",
                     new Vector2(0.08f, 0.06f), new Vector2(0.92f, 0.33f),
                     Palette.AccentHeal, Palette.UiText, 18f,
                     () => LiveServicesBootstrap.Instance?.TryPurchaseTraining(kindCopy),
@@ -852,7 +870,7 @@ namespace RedHoodSurvivor
 
             // Section 1: Combat Style (gameplay performance)
             var styleSec = CreatePanel("StyleSection", _hubDressupTab.transform, new Vector2(0.0f, 0.66f), new Vector2(1.0f, 0.99f), Palette.UiPanelLight, true);
-            var styleHdr = CreateStyledText("StyleHdr", styleSec.transform, "COMBAT STYLE (GAMEPLAY PERFORMANCE)", 17f, Palette.AccentXP, TextAlignmentOptions.Left);
+            var styleHdr = CreateStyledText("StyleHdr", styleSec.transform, "流派（戦闘スタイル・性能）", 17f, Palette.AccentXP, TextAlignmentOptions.Left);
             Stretch(styleHdr.rectTransform, new Vector2(0.02f, 0.80f), new Vector2(0.98f, 0.98f));
 
             for (int i = 0; i < MetaProgressionDatabase.AllStyles.Length && i < 5; i++)
@@ -868,12 +886,15 @@ namespace RedHoodSurvivor
                     out _styleBtnLabels[i]);
             }
 
-            _hubStyleInfoText = CreateStyledText("StyleInfo", styleSec.transform, "ACTIVE STYLE", 16f, Palette.UiText, TextAlignmentOptions.Left);
+            _hubStyleInfoText = CreateStyledText("StyleInfo", styleSec.transform, "選択中の流派", 16f, Palette.UiText, TextAlignmentOptions.Left);
+            _hubStyleInfoText.enableAutoSizing = true;
+            _hubStyleInfoText.fontSizeMin = 12f;
+            _hubStyleInfoText.fontSizeMax = 16f;
             Stretch(_hubStyleInfoText.rectTransform, new Vector2(0.02f, 0.03f), new Vector2(0.98f, 0.26f));
 
             // Section 2: Outfits (3D appearance)
             var outfitSec = CreatePanel("OutfitSection", _hubDressupTab.transform, new Vector2(0.0f, 0.43f), new Vector2(1.0f, 0.64f), Palette.UiPanelLight, true);
-            var outfitHdr = CreateStyledText("OutfitHdr", outfitSec.transform, "OUTFIT (3D APPEARANCE - FREE MIX WITH ANY STYLE)", 16f, Palette.AccentXP, TextAlignmentOptions.Left);
+            var outfitHdr = CreateStyledText("OutfitHdr", outfitSec.transform, "衣装（3D見た目・流派と自由に組合せ可能）", 16f, Palette.AccentXP, TextAlignmentOptions.Left);
             Stretch(outfitHdr.rectTransform, new Vector2(0.02f, 0.70f), new Vector2(0.98f, 0.98f));
 
             for (int i = 0; i < MetaProgressionDatabase.AllOutfits.Length && i < 5; i++)
@@ -891,7 +912,7 @@ namespace RedHoodSurvivor
 
             // Section 3: Hood Color
             var hoodSec = CreatePanel("HoodSection", _hubDressupTab.transform, new Vector2(0.0f, 0.22f), new Vector2(1.0f, 0.41f), Palette.UiPanelLight, true);
-            var hoodHdr = CreateStyledText("HoodHdr", hoodSec.transform, "HOOD COLOR", 16f, Palette.AccentXP, TextAlignmentOptions.Left);
+            var hoodHdr = CreateStyledText("HoodHdr", hoodSec.transform, "頭巾カラー", 16f, Palette.AccentXP, TextAlignmentOptions.Left);
             Stretch(hoodHdr.rectTransform, new Vector2(0.02f, 0.70f), new Vector2(0.98f, 0.98f));
 
             for (int i = 0; i < MetaProgressionDatabase.AllHoodColors.Length && i < 5; i++)
@@ -909,7 +930,7 @@ namespace RedHoodSurvivor
 
             // Section 4: Accessory
             var accSec = CreatePanel("AccSection", _hubDressupTab.transform, new Vector2(0.0f, 0.01f), new Vector2(1.0f, 0.20f), Palette.UiPanelLight, true);
-            var accHdr = CreateStyledText("AccHdr", accSec.transform, "ACCESSORY", 16f, Palette.AccentXP, TextAlignmentOptions.Left);
+            var accHdr = CreateStyledText("AccHdr", accSec.transform, "アクセサリー", 16f, Palette.AccentXP, TextAlignmentOptions.Left);
             Stretch(accHdr.rectTransform, new Vector2(0.02f, 0.70f), new Vector2(0.98f, 0.98f));
 
             for (int i = 0; i < MetaProgressionDatabase.AllAccessories.Length && i < 4; i++)
@@ -926,7 +947,7 @@ namespace RedHoodSurvivor
             }
 
             // Bottom Depart Button
-            CreateUiButton("DepartBtn", rightBox.transform, "DEPART TO FOREST! (SPACE)", new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.12f), Palette.RedHoodPrimary, () =>
+            CreateUiButton("DepartBtn", rightBox.transform, "森へ出発！ (SPACE)", new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.12f), Palette.RedHoodPrimary, () =>
             {
                 if (!_isTransitioning) StartCoroutine(TransitionAndStartRun());
             }, 28f);
@@ -971,7 +992,7 @@ namespace RedHoodSurvivor
             tmp.text = text;
             tmp.fontSize = fontSize;
             tmp.fontStyle = FontStyles.Bold;
-            tmp.characterSpacing = 2.5f;
+            tmp.characterSpacing = 0.5f;
             tmp.color = color;
             tmp.alignment = align;
             tmp.outlineWidth = 0.18f;
@@ -1006,6 +1027,9 @@ namespace RedHoodSurvivor
                 onClick?.Invoke();
             });
             labelOut = CreateStyledText(name + "_Label", panel.transform, label, fontSize, textColor, TextAlignmentOptions.Center);
+            labelOut.enableAutoSizing = true;
+            labelOut.fontSizeMin = 12f;
+            labelOut.fontSizeMax = fontSize;
             Stretch(labelOut.rectTransform, new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.96f));
             return img;
         }
