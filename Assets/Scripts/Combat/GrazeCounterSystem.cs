@@ -3,12 +3,12 @@ using UnityEngine;
 namespace RedHoodSurvivor
 {
     /// <summary>
-    /// Signature Battle-Tribe mechanic: brushing past a telegraphing or lunging wolf
-    /// without getting hit triggers an automatic Mikiri counter shockwave + Spirit boost.
+    /// Signature Battle-Tribe mechanic: triggers an automatic Mikiri counter shockwave + Spirit boost
+    /// ONLY when actually dodging an active wolf lunge attack (never merely from standing outside a telegraph).
     /// </summary>
     public class GrazeCounterSystem : MonoBehaviour
     {
-        public float BaseGrazeRadius = 2.6f;
+        public float BaseGrazeBand = 0.90f;
         public float CounterBlastRadius = 5.5f;
         public float CounterBaseDamage = 42f;
         public float CooldownSeconds = 0.85f;
@@ -35,20 +35,44 @@ namespace RedHoodSurvivor
             }
             if (EnemyManager.Instance == null) return;
 
-            float radius = BaseGrazeRadius * (_combat != null ? _combat.GrazeRadiusBonus : 1f);
+            float grazeBand = BaseGrazeBand * (_combat != null ? _combat.GrazeRadiusBonus : 1f);
             Vector3 playerPos = transform.position;
+            playerPos.y = 0f;
             var wolves = EnemyManager.Instance.ActiveWolves;
 
             for (int i = 0; i < wolves.Count; i++)
             {
                 var w = wolves[i];
-                if (!w.IsDangerActive) continue;
+                if (!w.IsLunging || w.HasBeenGrazedThisLunge || w.HitPlayerThisLunge) continue;
 
-                float distSq = (w.transform.position - playerPos).sqrMagnitude;
-                float minHit = w.HitRadius + 0.45f;
-                float maxGraze = w.HitRadius + radius;
-                if (distSq > minHit * minHit && distSq <= maxGraze * maxGraze)
+                Vector3 lungeDir = w.LungeDir;
+                lungeDir.y = 0f;
+                if (lungeDir.sqrMagnitude < 0.001f) continue;
+                lungeDir.Normalize();
+
+                Vector3 startPos = w.LungeStartPos;
+                startPos.y = 0f;
+                Vector3 fromStart = playerPos - startPos;
+
+                float startAlong = Vector3.Dot(fromStart, lungeDir);
+                if (startAlong < -0.2f || startAlong > w.LungeDistance + w.HitRadius + 0.5f) continue;
+
+                Vector3 wolfPos = w.transform.position;
+                wolfPos.y = 0f;
+                float wolfProgress = Vector3.Dot(wolfPos - startPos, lungeDir);
+                if (wolfProgress < startAlong - 0.15f) continue;
+
+                Vector3 right = Vector3.Cross(Vector3.up, lungeDir);
+                float perpDist = Mathf.Abs(Vector3.Dot(fromStart, right));
+                float hitRadius = w.HitRadius + 0.45f;
+                if (perpDist <= hitRadius) continue;
+
+                bool dodgedTelegraph = w.PlayerWasInTelegraph && perpDist <= hitRadius + grazeBand * 2.2f;
+                bool activeCloseGraze = _player != null && _player.Velocity.sqrMagnitude > 0.25f && perpDist <= hitRadius + grazeBand;
+
+                if (dodgedTelegraph || activeCloseGraze)
                 {
+                    w.HasBeenGrazedThisLunge = true;
                     TriggerMikiriCounter(playerPos);
                     break;
                 }

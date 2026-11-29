@@ -20,6 +20,16 @@ namespace RedHoodSurvivor
         public AiPhase Phase { get; private set; }
         public bool IsDead { get; private set; }
         public bool IsDangerActive => Phase == AiPhase.Windup || Phase == AiPhase.Lunge;
+        public bool IsLunging => Phase == AiPhase.Lunge && !IsDead;
+        public float LungeSpeed => Kind == WolfKind.AlphaBoss ? 19f : 16f;
+        public float LungeDuration => Kind == WolfKind.AlphaBoss ? 0.55f : 0.45f;
+        public float LungeDistance => LungeSpeed * LungeDuration;
+        public Vector3 LungeStartPos { get; private set; }
+        public Vector3 LungeDir => _lungeDir;
+        public Vector3 PrevPosition { get; private set; }
+        public bool PlayerWasInTelegraph { get; private set; }
+        public bool HitPlayerThisLunge { get; private set; }
+        public bool HasBeenGrazedThisLunge { get; set; }
 
         private WolfRig _rig;
         private WolfKind _builtKind;
@@ -41,6 +51,11 @@ namespace RedHoodSurvivor
             _knockbackVel = Vector3.zero;
             _lungeCooldown = UnityEngine.Random.Range(2.2f, 4.0f);
             _hitFlashTimer = 0f;
+            PlayerWasInTelegraph = false;
+            HitPlayerThisLunge = false;
+            HasBeenGrazedThisLunge = false;
+            LungeStartPos = transform.position;
+            PrevPosition = transform.position;
 
             if (!_hasVisual || _builtKind != kind)
             {
@@ -49,7 +64,6 @@ namespace RedHoodSurvivor
                 _builtKind = kind;
                 _hasVisual = true;
             }
-            if (_rig.TelegraphLine != null) _rig.TelegraphLine.gameObject.SetActive(false);
 
             switch (kind)
             {
@@ -83,6 +97,13 @@ namespace RedHoodSurvivor
                     break;
             }
             CurrentHp = MaxHp;
+
+            if (_rig != null && _rig.TelegraphLine != null)
+            {
+                _rig.TelegraphLine.gameObject.SetActive(false);
+                _rig.TelegraphLine.localPosition = new Vector3(0f, 0.03f, LungeDistance * 0.5f);
+                _rig.TelegraphLine.localScale = new Vector3(HitRadius * 2f, 0.02f, LungeDistance);
+            }
         }
 
         void ClearVisualChildren()
@@ -136,23 +157,34 @@ namespace RedHoodSurvivor
                     _phaseTimer = Kind == WolfKind.AlphaBoss ? 0.65f : 0.85f;
                     _lungeDir = dir;
                     transform.rotation = Quaternion.LookRotation(_lungeDir, Vector3.up);
+                    LungeStartPos = transform.position;
+                    PrevPosition = transform.position;
+                    HitPlayerThisLunge = false;
+                    HasBeenGrazedThisLunge = false;
+                    PlayerWasInTelegraph = IsPointInTelegraph(player.transform.position);
                     if (_rig != null && _rig.TelegraphLine != null) _rig.TelegraphLine.gameObject.SetActive(true);
                 }
             }
             else if (Phase == AiPhase.Windup)
             {
+                if (!PlayerWasInTelegraph && IsPointInTelegraph(player.transform.position))
+                {
+                    PlayerWasInTelegraph = true;
+                }
                 _phaseTimer -= dt;
                 if (_phaseTimer <= 0f)
                 {
                     Phase = AiPhase.Lunge;
-                    _phaseTimer = Kind == WolfKind.AlphaBoss ? 0.55f : 0.45f;
+                    _phaseTimer = LungeDuration;
+                    LungeStartPos = transform.position;
+                    PrevPosition = transform.position;
                     if (_rig != null && _rig.TelegraphLine != null) _rig.TelegraphLine.gameObject.SetActive(false);
                 }
             }
             else if (Phase == AiPhase.Lunge)
             {
-                float lungeSpeed = Kind == WolfKind.AlphaBoss ? 19f : 16f;
-                transform.position += _lungeDir * (lungeSpeed * dt);
+                PrevPosition = transform.position;
+                transform.position += _lungeDir * (LungeSpeed * dt);
                 _phaseTimer -= dt;
                 if (_phaseTimer <= 0f)
                 {
@@ -169,13 +201,45 @@ namespace RedHoodSurvivor
             // Procedural gait animation
             AnimateGait(dt, Phase == AiPhase.Windup ? 0.2f : 1f);
 
-            // Contact damage check
-            float playerDistSq = (player.transform.position - transform.position).sqrMagnitude;
+            // Contact damage check (use swept segment during fast lunge)
             float hitSum = HitRadius + 0.45f;
-            if (playerDistSq <= hitSum * hitSum && player.CanTakeDamage)
+            float playerDistSq = Phase == AiPhase.Lunge
+                ? DistanceSqPointToSegmentXZ(player.transform.position, PrevPosition, transform.position)
+                : (player.transform.position - transform.position).sqrMagnitude;
+
+            if (playerDistSq <= hitSum * hitSum)
             {
-                player.TakeDamage(ContactDamage);
+                if (Phase == AiPhase.Lunge) HitPlayerThisLunge = true;
+                if (player.CanTakeDamage)
+                {
+                    player.TakeDamage(ContactDamage);
+                }
             }
+        }
+
+        public bool IsPointInTelegraph(Vector3 point)
+        {
+            Vector3 rel = point - LungeStartPos;
+            rel.y = 0f;
+            Vector3 dir = _lungeDir.sqrMagnitude > 0.001f ? _lungeDir : transform.forward;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.001f) return false;
+            dir.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, dir);
+            float along = Vector3.Dot(rel, dir);
+            float perp = Mathf.Abs(Vector3.Dot(rel, right));
+            return along >= -HitRadius && along <= LungeDistance + HitRadius && perp <= HitRadius + 0.45f;
+        }
+
+        static float DistanceSqPointToSegmentXZ(Vector3 p, Vector3 a, Vector3 b)
+        {
+            p.y = 0f; a.y = 0f; b.y = 0f;
+            Vector3 ab = b - a;
+            float abSq = ab.sqrMagnitude;
+            if (abSq < 0.000001f) return (p - a).sqrMagnitude;
+            float t = Mathf.Clamp01(Vector3.Dot(p - a, ab) / abSq);
+            Vector3 proj = a + ab * t;
+            return (p - proj).sqrMagnitude;
         }
 
         float GetBaseScale()
