@@ -34,6 +34,7 @@ namespace RedHoodSurvivor
         private float _baseBodyY;
         private float _hubPreviewYaw = 18f;
         private CosmeticLoadout _activeLoadout = CosmeticLoadout.Default;
+        private bool _faceAwakened;
 
         public void BindRig(RedHoodRig rig)
         {
@@ -204,18 +205,23 @@ namespace RedHoodSurvivor
                 _rig.Head.localRotation = Quaternion.Euler(-_smoothedPitch * 0.35f + Mathf.Sin(_idleTime * 1.5f) * 1.5f, 0f, 0f);
             }
 
-            // Awakening aura visual
+            // Awakening aura visual & awakened golden-eye face texture
+            bool activeAwakened = GameLoop.Instance != null && GameLoop.Instance.IsAwakened;
+            if (_rig.FaceRenderer != null && _rig.FaceRenderer.sharedMaterial != null && activeAwakened != _faceAwakened)
+            {
+                _faceAwakened = activeAwakened;
+                _rig.FaceRenderer.sharedMaterial.SetTexture("_BaseMap", ProceduralCharMeshes.GetRedHoodFaceTexture(_faceAwakened));
+            }
             if (_rig.AuraRing != null)
             {
-                bool active = GameLoop.Instance != null && GameLoop.Instance.IsAwakened;
-                if (_rig.AuraRing.gameObject.activeSelf != active)
+                if (_rig.AuraRing.gameObject.activeSelf != activeAwakened)
                 {
-                    _rig.AuraRing.gameObject.SetActive(active);
+                    _rig.AuraRing.gameObject.SetActive(activeAwakened);
                 }
-                if (active)
+                if (activeAwakened)
                 {
-                    float pulse = 1.25f + Mathf.Sin(Time.time * 10f) * 0.14f;
-                    _rig.AuraRing.localScale = new Vector3(pulse, 0.03f, pulse);
+                    float pulse = 1.15f + Mathf.Sin(Time.time * 10f) * 0.14f;
+                    _rig.AuraRing.localScale = new Vector3(pulse, 1f, pulse);
                     _rig.AuraRing.Rotate(Vector3.up, 180f * dt);
                 }
             }

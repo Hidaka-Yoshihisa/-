@@ -17,11 +17,12 @@ namespace RedHoodSurvivor
         public Transform Basket;
         public Transform AuraRing;
         public Renderer AuraRenderer;
+        public Renderer FaceRenderer;
     }
 
     /// <summary>
-    /// Builds a stylized, chibi-proportioned 3D Little Red Hood from tapered primitives
-    /// using the StorybookToon shader, Palette colors, and modular dress-up cosmetics.
+    /// Builds a sculpted, chibi-proportioned 3D Little Red Hood from smooth custom meshes,
+    /// expressive face texture, StorybookToon shader, and modular dress-up cosmetics.
     /// </summary>
     public static class RedHoodBuilder
     {
@@ -39,15 +40,16 @@ namespace RedHoodSurvivor
             rig.RigRoot = rigRootGo.transform;
 
             Color hoodCol = MetaProgressionDatabase.GetHoodColor(loadout.HoodColor).Color;
-            var hoodMat = ToonMaterialFactory.CreateToon(hoodCol, 2.4f, 0.25f);
+            var hoodMat = ToonMaterialFactory.CreateToon(hoodCol, 2.3f, 0.24f);
             var creamMat = ToonMaterialFactory.CreateToon(Palette.RedHoodSecondary, 2.0f, 0.15f);
-            var skinMat = ToonMaterialFactory.CreateToon(Palette.RedHoodSkin, 1.8f, 0.18f);
+            var skinMat = ToonMaterialFactory.CreateToon(Palette.RedHoodSkin, 1.8f, 0.16f);
+            var faceMat = ToonMaterialFactory.CreateToonTextured(Palette.FaceEyeHighlight, ProceduralCharMeshes.GetRedHoodFaceTexture(false), 2.0f, 0.14f);
             var hairMat = ToonMaterialFactory.CreateToon(Palette.RedHoodHair, 2.0f, 0.12f);
             var darkMat = ToonMaterialFactory.CreateToon(Palette.Shadow, 1.6f, 0.08f);
             var basketMat = ToonMaterialFactory.CreateToon(Palette.RedHoodBasket, 2.0f, 0.15f);
-            var auraMat = ToonMaterialFactory.CreateToon(Palette.AccentAura, 1.4f, 0.45f, Palette.AccentAura * 1.4f);
+            var auraVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentAura, Palette.VfxCoreWhite, 1, 5.5f, 0.85f);
 
-            // Resolve outfit materials & accents
+            // Resolve outfit materials
             Material torsoMat = creamMat;
             Material skirtMat = hoodMat;
             Material apronMat = creamMat;
@@ -105,59 +107,60 @@ namespace RedHoodSurvivor
             bodyPivot.localPosition = new Vector3(0f, 0.68f, 0f);
             rig.VisualBody = bodyPivot;
 
-            // Dress / torso (tapered capsule + flared skirt cylinder)
-            CreatePart("Torso", PrimitiveType.Capsule, bodyPivot, new Vector3(0f, 0.08f, 0f), Vector3.zero, new Vector3(0.42f, 0.34f, 0.38f), torsoMat);
-            CreatePart("Skirt", PrimitiveType.Cylinder, bodyPivot, new Vector3(0f, -0.14f, 0f), new Vector3(4f, 0f, 0f),
-                loadout.Outfit == OutfitId.BattleMaid ? new Vector3(0.74f, 0.19f, 0.70f) : new Vector3(0.64f, 0.18f, 0.60f), skirtMat);
+            // Sculpted dress bodice + pleated bell skirt
+            CreateMeshPart("Torso", ProceduralCharMeshes.GetFittedBodiceMesh(), bodyPivot, new Vector3(0f, 0.04f, 0f), Vector3.zero, Vector3.one, torsoMat);
+            Vector3 skirtScale = loadout.Outfit == OutfitId.BattleMaid ? new Vector3(1.14f, 1.04f, 1.12f) : Vector3.one;
+            CreateMeshPart("Skirt", ProceduralCharMeshes.GetBellSkirtMesh(), bodyPivot, new Vector3(0f, -0.05f, 0f), Vector3.zero, skirtScale, skirtMat);
 
             BuildOutfitAccents(loadout.Outfit, bodyPivot, torsoMat, apronMat, trimMat);
 
-            // Flowing rounded cape at back
+            // Flowing sculpted cape at back
             var capePivot = new GameObject("CapePivot").transform;
             capePivot.SetParent(bodyPivot, false);
-            capePivot.localPosition = new Vector3(0f, 0.26f, -0.14f);
+            capePivot.localPosition = new Vector3(0f, 0.28f, -0.08f);
             rig.Cape = capePivot;
-            Vector3 capeScale = loadout.Outfit == OutfitId.ShadowCloak ? new Vector3(0.60f, 0.42f, 0.16f) : new Vector3(0.50f, 0.34f, 0.14f);
-            CreatePart("CapeMesh", PrimitiveType.Capsule, capePivot, new Vector3(0f, -0.24f, -0.11f), new Vector3(20f, 0f, 0f), capeScale, capeMat);
+            Vector3 capeScale = loadout.Outfit == OutfitId.ShadowCloak ? new Vector3(1.18f, 1.15f, 1.1f) : Vector3.one;
+            CreateMeshPart("CapeMesh", ProceduralCharMeshes.GetFlowingCapeMesh(), capePivot, Vector3.zero, Vector3.zero, capeScale, capeMat);
 
-            // Head (chibi large head for strong silhouette)
+            // Chibi Head + painted anime face texture + bangs + oversized sculpted hood
             var headPivot = new GameObject("Head").transform;
             headPivot.SetParent(bodyPivot, false);
-            headPivot.localPosition = new Vector3(0f, 0.52f, 0.02f);
+            headPivot.localPosition = new Vector3(0f, 0.54f, 0.02f);
             rig.Head = headPivot;
 
-            CreatePart("Face", PrimitiveType.Sphere, headPivot, Vector3.zero, new Vector3(4f, 0f, 0f), new Vector3(0.56f, 0.52f, 0.54f), skinMat);
-            CreatePart("HairBangs", PrimitiveType.Sphere, headPivot, new Vector3(0f, 0.09f, 0.10f), Vector3.zero, new Vector3(0.54f, 0.42f, 0.46f), hairMat);
-            CreatePart("EyeL", PrimitiveType.Sphere, headPivot, new Vector3(-0.11f, -0.02f, 0.24f), Vector3.zero, new Vector3(0.08f, 0.11f, 0.05f), darkMat);
-            CreatePart("EyeR", PrimitiveType.Sphere, headPivot, new Vector3(0.11f, -0.02f, 0.24f), Vector3.zero, new Vector3(0.08f, 0.11f, 0.05f), darkMat);
+            var faceGo = CreateMeshPart("Face", ProceduralCharMeshes.GetChibiHeadMesh(), headPivot, Vector3.zero, new Vector3(3f, 0f, 0f), Vector3.one, faceMat);
+            rig.FaceRenderer = faceGo.GetComponent<Renderer>();
 
-            // Iconic Oversized Hood
-            CreatePart("HoodShell", PrimitiveType.Sphere, headPivot, new Vector3(0f, 0.06f, -0.06f), new Vector3(-6f, 0f, 0f), new Vector3(0.70f, 0.66f, 0.68f), hoodMat);
-            CreatePart("HoodBrim", PrimitiveType.Cylinder, headPivot, new Vector3(0f, 0.03f, 0.08f), new Vector3(84f, 0f, 0f), new Vector3(0.72f, 0.12f, 0.68f), hoodMat);
+            CreateMeshPart("HairBangs", ProceduralCharMeshes.GetBangsHairMesh(), headPivot, Vector3.zero, Vector3.zero, Vector3.one, hairMat);
+            CreateMeshPart("HoodShell", ProceduralCharMeshes.GetSculptedHoodMesh(), headPivot, Vector3.zero, new Vector3(-4f, 0f, 0f), Vector3.one, hoodMat);
+            CreatePart("HoodNeckTrim", PrimitiveType.Cylinder, headPivot, new Vector3(0f, -0.23f, 0f), Vector3.zero, new Vector3(0.46f, 0.04f, 0.44f), hoodMat);
 
-            // Pointed hood tip / trailing tail
+            // Curved drooping hood tail
             var hoodTail = new GameObject("HoodTail").transform;
             hoodTail.SetParent(headPivot, false);
-            hoodTail.localPosition = new Vector3(0f, 0.24f, -0.26f);
+            hoodTail.localPosition = new Vector3(0f, 0.20f, -0.24f);
             rig.HoodTail = hoodTail;
-            CreatePart("HoodPointBase", PrimitiveType.Capsule, hoodTail, new Vector3(0f, 0.06f, -0.18f), new Vector3(58f, 0f, 0f), new Vector3(0.32f, 0.28f, 0.32f), hoodMat);
-            CreatePart("HoodPointTip", PrimitiveType.Sphere, hoodTail, new Vector3(0f, -0.02f, -0.40f), Vector3.zero, new Vector3(0.18f, 0.18f, 0.22f), hoodMat);
+            CreateMeshPart("HoodTailMesh", ProceduralCharMeshes.GetHoodTailMesh(), hoodTail, Vector3.zero, Vector3.zero, Vector3.one, hoodMat);
 
-            // Arms with outfit gauntlets
-            rig.LeftArm = CreateLimb("LeftArm", bodyPivot, new Vector3(-0.29f, 0.18f, 0.02f), new Vector3(0f, 0f, 16f), 0.24f, armUpperMat, gauntletMat);
-            rig.RightArm = CreateLimb("RightArm", bodyPivot, new Vector3(0.29f, 0.18f, 0.02f), new Vector3(0f, 0f, -16f), 0.24f, armUpperMat, gauntletMat);
+            // Tapered limbs + sculpted gauntlets & cuffed boots
+            rig.LeftArm = CreateArm("LeftArm", bodyPivot, new Vector3(-0.25f, 0.22f, 0.02f), new Vector3(0f, 0f, 18f), armUpperMat, gauntletMat);
+            rig.RightArm = CreateArm("RightArm", bodyPivot, new Vector3(0.25f, 0.22f, 0.02f), new Vector3(0f, 0f, -18f), armUpperMat, gauntletMat);
 
-            // Legs with sturdy boots
-            rig.LeftLeg = CreateLimb("LeftLeg", bodyPivot, new Vector3(-0.13f, -0.28f, 0f), new Vector3(0f, 0f, 4f), 0.24f, skinMat, bootMat);
-            rig.RightLeg = CreateLimb("RightLeg", bodyPivot, new Vector3(0.13f, -0.28f, 0f), new Vector3(0f, 0f, -4f), 0.24f, skinMat, bootMat);
+            rig.LeftLeg = CreateLeg("LeftLeg", bodyPivot, new Vector3(-0.12f, -0.26f, 0f), new Vector3(0f, 0f, 4f), skinMat, bootMat);
+            rig.RightLeg = CreateLeg("RightLeg", bodyPivot, new Vector3(0.12f, -0.26f, 0f), new Vector3(0f, 0f, -4f), skinMat, bootMat);
 
-            // Modular Accessory
+            // Modular Dress-Up Accessory
             BuildAccessory(loadout.Accessory, rig, bodyPivot, headPivot, basketMat, creamMat, trimMat);
 
-            // Ground aura ring (scales up during Awakening)
-            var auraGo = CreatePart("AuraRing", PrimitiveType.Cylinder, rig.RigRoot, new Vector3(0f, 0.04f, 0f), Vector3.zero, new Vector3(1.1f, 0.02f, 1.1f), auraMat);
+            // Ground awakening VFX ring (StorybookVfx hollow ring)
+            var auraGo = CreateMeshPart("AuraRing", ProceduralVfxMeshes.GetHollowRing(), rig.RigRoot, new Vector3(0f, 0.05f, 0f), Vector3.zero, new Vector3(1.1f, 1f, 1.1f), auraVfxMat);
             rig.AuraRing = auraGo.transform;
             rig.AuraRenderer = auraGo.GetComponent<Renderer>();
+            if (rig.AuraRenderer != null)
+            {
+                rig.AuraRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                rig.AuraRenderer.receiveShadows = false;
+            }
             auraGo.SetActive(false);
 
             return rig;
@@ -168,39 +171,35 @@ namespace RedHoodSurvivor
             switch (outfit)
             {
                 case OutfitId.ClassicRed:
-                    CreatePart("Apron", PrimitiveType.Cube, bodyPivot, new Vector3(0f, -0.11f, 0.28f), new Vector3(-12f, 0f, 0f), new Vector3(0.28f, 0.24f, 0.08f), apronMat);
+                    CreateMeshPart("Apron", ProceduralCharMeshes.GetCurvedApronMesh(), bodyPivot, new Vector3(0f, -0.05f, 0f), Vector3.zero, Vector3.one, apronMat);
                     break;
 
                 case OutfitId.KarateGi:
-                    // Black belt waist band + two front tails + wide chest lapels
-                    CreatePart("GiLapelL", PrimitiveType.Cube, bodyPivot, new Vector3(-0.08f, 0.14f, 0.19f), new Vector3(0f, 0f, -20f), new Vector3(0.10f, 0.28f, 0.06f), torsoMat);
-                    CreatePart("GiLapelR", PrimitiveType.Cube, bodyPivot, new Vector3(0.08f, 0.14f, 0.19f), new Vector3(0f, 0f, 20f), new Vector3(0.10f, 0.28f, 0.06f), torsoMat);
-                    CreatePart("BlackBelt", PrimitiveType.Cylinder, bodyPivot, new Vector3(0f, -0.01f, 0f), Vector3.zero, new Vector3(0.47f, 0.055f, 0.43f), apronMat);
-                    CreatePart("BeltTailL", PrimitiveType.Cube, bodyPivot, new Vector3(-0.07f, -0.12f, 0.30f), new Vector3(-16f, 0f, -10f), new Vector3(0.07f, 0.22f, 0.05f), apronMat);
-                    CreatePart("BeltTailR", PrimitiveType.Cube, bodyPivot, new Vector3(0.07f, -0.12f, 0.30f), new Vector3(-16f, 0f, 10f), new Vector3(0.07f, 0.22f, 0.05f), apronMat);
+                    CreatePart("GiLapelL", PrimitiveType.Cube, bodyPivot, new Vector3(-0.07f, 0.14f, 0.17f), new Vector3(0f, 0f, -20f), new Vector3(0.08f, 0.26f, 0.05f), torsoMat);
+                    CreatePart("GiLapelR", PrimitiveType.Cube, bodyPivot, new Vector3(0.07f, 0.14f, 0.17f), new Vector3(0f, 0f, 20f), new Vector3(0.08f, 0.26f, 0.05f), torsoMat);
+                    CreatePart("BlackBelt", PrimitiveType.Cylinder, bodyPivot, new Vector3(0f, 0.0f, 0f), Vector3.zero, new Vector3(0.41f, 0.048f, 0.37f), apronMat);
+                    CreatePart("BeltTailL", PrimitiveType.Cube, bodyPivot, new Vector3(-0.07f, -0.14f, 0.25f), new Vector3(-24f, 0f, -10f), new Vector3(0.06f, 0.22f, 0.04f), apronMat);
+                    CreatePart("BeltTailR", PrimitiveType.Cube, bodyPivot, new Vector3(0.07f, -0.14f, 0.25f), new Vector3(-24f, 0f, 10f), new Vector3(0.06f, 0.22f, 0.04f), apronMat);
                     break;
 
                 case OutfitId.ShadowCloak:
-                    // High glowing collar + shoulder pauldrons
-                    CreatePart("ShadowCollar", PrimitiveType.Cylinder, bodyPivot, new Vector3(0f, 0.30f, -0.06f), new Vector3(-15f, 0f, 0f), new Vector3(0.48f, 0.08f, 0.44f), trimMat);
-                    CreatePart("ShadowPauldronL", PrimitiveType.Sphere, bodyPivot, new Vector3(-0.27f, 0.26f, 0f), Vector3.zero, new Vector3(0.22f, 0.16f, 0.24f), trimMat);
-                    CreatePart("ShadowPauldronR", PrimitiveType.Sphere, bodyPivot, new Vector3(0.27f, 0.26f, 0f), Vector3.zero, new Vector3(0.22f, 0.16f, 0.24f), trimMat);
+                    CreatePart("ShadowCollar", PrimitiveType.Cylinder, bodyPivot, new Vector3(0f, 0.28f, -0.04f), new Vector3(-12f, 0f, 0f), new Vector3(0.45f, 0.075f, 0.42f), trimMat);
+                    CreatePart("ShadowPauldronL", PrimitiveType.Sphere, bodyPivot, new Vector3(-0.24f, 0.25f, 0f), Vector3.zero, new Vector3(0.20f, 0.14f, 0.22f), trimMat);
+                    CreatePart("ShadowPauldronR", PrimitiveType.Sphere, bodyPivot, new Vector3(0.24f, 0.25f, 0f), Vector3.zero, new Vector3(0.20f, 0.14f, 0.22f), trimMat);
                     break;
 
                 case OutfitId.BattleMaid:
-                    // Wide white apron + shoulder frills
-                    CreatePart("MaidApronFront", PrimitiveType.Cube, bodyPivot, new Vector3(0f, -0.11f, 0.33f), new Vector3(-12f, 0f, 0f), new Vector3(0.36f, 0.26f, 0.09f), apronMat);
-                    CreatePart("MaidBib", PrimitiveType.Cube, bodyPivot, new Vector3(0f, 0.14f, 0.20f), Vector3.zero, new Vector3(0.26f, 0.22f, 0.06f), apronMat);
-                    CreatePart("MaidFrillL", PrimitiveType.Sphere, bodyPivot, new Vector3(-0.25f, 0.26f, 0.02f), Vector3.zero, new Vector3(0.20f, 0.16f, 0.20f), apronMat);
-                    CreatePart("MaidFrillR", PrimitiveType.Sphere, bodyPivot, new Vector3(0.25f, 0.26f, 0.02f), Vector3.zero, new Vector3(0.20f, 0.16f, 0.20f), apronMat);
+                    CreateMeshPart("MaidApronFront", ProceduralCharMeshes.GetCurvedApronMesh(), bodyPivot, new Vector3(0f, -0.05f, 0f), Vector3.zero, new Vector3(1.16f, 1.04f, 1.13f), apronMat);
+                    CreatePart("MaidBib", PrimitiveType.Cube, bodyPivot, new Vector3(0f, 0.13f, 0.18f), Vector3.zero, new Vector3(0.22f, 0.20f, 0.05f), apronMat);
+                    CreatePart("MaidFrillL", PrimitiveType.Sphere, bodyPivot, new Vector3(-0.22f, 0.25f, 0.02f), Vector3.zero, new Vector3(0.18f, 0.14f, 0.18f), apronMat);
+                    CreatePart("MaidFrillR", PrimitiveType.Sphere, bodyPivot, new Vector3(0.22f, 0.25f, 0.02f), Vector3.zero, new Vector3(0.18f, 0.14f, 0.18f), apronMat);
                     break;
 
                 case OutfitId.GoldenChampion:
-                    // Golden shoulder pauldrons + chest emblem + sash
-                    CreatePart("GoldPauldronL", PrimitiveType.Sphere, bodyPivot, new Vector3(-0.29f, 0.25f, 0.02f), Vector3.zero, new Vector3(0.25f, 0.19f, 0.26f), trimMat);
-                    CreatePart("GoldPauldronR", PrimitiveType.Sphere, bodyPivot, new Vector3(0.29f, 0.25f, 0.02f), Vector3.zero, new Vector3(0.25f, 0.19f, 0.26f), trimMat);
-                    CreatePart("GoldSash", PrimitiveType.Cylinder, bodyPivot, new Vector3(0f, -0.02f, 0f), Vector3.zero, new Vector3(0.49f, 0.06f, 0.45f), trimMat);
-                    CreatePart("GoldCrest", PrimitiveType.Sphere, bodyPivot, new Vector3(0f, 0.15f, 0.20f), Vector3.zero, new Vector3(0.16f, 0.16f, 0.08f), trimMat);
+                    CreatePart("GoldPauldronL", PrimitiveType.Sphere, bodyPivot, new Vector3(-0.26f, 0.24f, 0.02f), Vector3.zero, new Vector3(0.23f, 0.17f, 0.24f), trimMat);
+                    CreatePart("GoldPauldronR", PrimitiveType.Sphere, bodyPivot, new Vector3(0.26f, 0.24f, 0.02f), Vector3.zero, new Vector3(0.23f, 0.17f, 0.24f), trimMat);
+                    CreatePart("GoldSash", PrimitiveType.Cylinder, bodyPivot, new Vector3(0f, 0.0f, 0f), Vector3.zero, new Vector3(0.42f, 0.055f, 0.38f), trimMat);
+                    CreatePart("GoldCrest", PrimitiveType.Sphere, bodyPivot, new Vector3(0f, 0.14f, 0.19f), Vector3.zero, new Vector3(0.14f, 0.14f, 0.07f), trimMat);
                     break;
             }
         }
@@ -213,11 +212,11 @@ namespace RedHoodSurvivor
                 {
                     var basket = new GameObject("Basket").transform;
                     basket.SetParent(bodyPivot, false);
-                    basket.localPosition = new Vector3(-0.34f, -0.10f, 0.06f);
-                    basket.localRotation = Quaternion.Euler(0f, 0f, 12f);
+                    basket.localPosition = new Vector3(-0.34f, -0.06f, 0.06f);
+                    basket.localRotation = Quaternion.Euler(0f, 0f, 14f);
                     rig.Basket = basket;
-                    CreatePart("BasketBody", PrimitiveType.Cylinder, basket, Vector3.zero, Vector3.zero, new Vector3(0.22f, 0.12f, 0.22f), basketMat);
-                    CreatePart("BasketCloth", PrimitiveType.Sphere, basket, new Vector3(0f, 0.08f, 0f), Vector3.zero, new Vector3(0.20f, 0.08f, 0.20f), creamMat);
+                    CreateMeshPart("BasketBody", ProceduralCharMeshes.GetWickerBasketMesh(), basket, Vector3.zero, Vector3.zero, Vector3.one, basketMat);
+                    CreatePart("BasketCloth", PrimitiveType.Sphere, basket, new Vector3(0f, 0.08f, 0f), Vector3.zero, new Vector3(0.22f, 0.08f, 0.22f), creamMat);
                     break;
                 }
 
@@ -225,10 +224,10 @@ namespace RedHoodSurvivor
                 {
                     var bowMat = ToonMaterialFactory.CreateToon(Palette.AccentDanger, 2.0f, 0.30f);
                     var knotMat = ToonMaterialFactory.CreateToon(Palette.AccentXP, 2.0f, 0.35f);
-                    CreatePart("RibbonL_Wing1", PrimitiveType.Sphere, headPivot, new Vector3(-0.34f, 0.28f, -0.02f), new Vector3(0f, 0f, 25f), new Vector3(0.20f, 0.14f, 0.10f), bowMat);
-                    CreatePart("RibbonL_Knot", PrimitiveType.Sphere, headPivot, new Vector3(-0.27f, 0.25f, 0.02f), Vector3.zero, new Vector3(0.10f, 0.10f, 0.10f), knotMat);
-                    CreatePart("RibbonR_Wing1", PrimitiveType.Sphere, headPivot, new Vector3(0.34f, 0.28f, -0.02f), new Vector3(0f, 0f, -25f), new Vector3(0.20f, 0.14f, 0.10f), bowMat);
-                    CreatePart("RibbonR_Knot", PrimitiveType.Sphere, headPivot, new Vector3(0.27f, 0.25f, 0.02f), Vector3.zero, new Vector3(0.10f, 0.10f, 0.10f), knotMat);
+                    CreateMeshPart("RibbonL", ProceduralCharMeshes.GetBowRibbonMesh(), headPivot, new Vector3(-0.32f, 0.26f, -0.02f), new Vector3(0f, 18f, 24f), Vector3.one, bowMat);
+                    CreatePart("RibbonL_Knot", PrimitiveType.Sphere, headPivot, new Vector3(-0.32f, 0.26f, -0.01f), Vector3.zero, new Vector3(0.08f, 0.08f, 0.08f), knotMat);
+                    CreateMeshPart("RibbonR", ProceduralCharMeshes.GetBowRibbonMesh(), headPivot, new Vector3(0.32f, 0.26f, -0.02f), new Vector3(0f, -18f, -24f), Vector3.one, bowMat);
+                    CreatePart("RibbonR_Knot", PrimitiveType.Sphere, headPivot, new Vector3(0.32f, 0.26f, -0.01f), Vector3.zero, new Vector3(0.08f, 0.08f, 0.08f), knotMat);
                     break;
                 }
 
@@ -237,34 +236,60 @@ namespace RedHoodSurvivor
                     var breadMat = ToonMaterialFactory.CreateToon(Palette.AccentBread, 2.0f, 0.25f, Palette.AccentXP * 0.20f);
                     var strap = new GameObject("BackBaguette").transform;
                     strap.SetParent(bodyPivot, false);
-                    strap.localPosition = new Vector3(0.06f, 0.18f, -0.28f);
+                    strap.localPosition = new Vector3(0.06f, 0.20f, -0.28f);
                     strap.localRotation = Quaternion.Euler(0f, 0f, -34f);
-                    CreatePart("IronBaguetteMesh", PrimitiveType.Capsule, strap, Vector3.zero, Vector3.zero, new Vector3(0.21f, 0.62f, 0.21f), breadMat);
-                    CreatePart("BaguetteBand", PrimitiveType.Cylinder, strap, Vector3.zero, Vector3.zero, new Vector3(0.23f, 0.05f, 0.23f), trimMat);
+                    CreateMeshPart("IronBaguetteMesh", ProceduralCharMeshes.GetBaguetteMesh(), strap, Vector3.zero, Vector3.zero, Vector3.one, breadMat);
+                    CreatePart("BaguetteBand", PrimitiveType.Cylinder, strap, Vector3.zero, Vector3.zero, new Vector3(0.24f, 0.04f, 0.24f), trimMat);
                     break;
                 }
 
                 case AccessoryId.MasterHeadband:
                 {
                     var bandMat = ToonMaterialFactory.CreateToon(Palette.AccentAura, 2.0f, 0.35f, Palette.AccentAura * 0.35f);
-                    CreatePart("HeadbandFront", PrimitiveType.Cylinder, headPivot, new Vector3(0f, 0.18f, 0.04f), new Vector3(6f, 0f, 0f), new Vector3(0.75f, 0.055f, 0.72f), bandMat);
-                    CreatePart("HeadbandTailL", PrimitiveType.Cube, headPivot, new Vector3(-0.18f, 0.16f, -0.34f), new Vector3(24f, -18f, 0f), new Vector3(0.08f, 0.34f, 0.04f), bandMat);
-                    CreatePart("HeadbandTailR", PrimitiveType.Cube, headPivot, new Vector3(0.18f, 0.16f, -0.34f), new Vector3(24f, 18f, 0f), new Vector3(0.08f, 0.34f, 0.04f), bandMat);
+                    CreatePart("HeadbandFront", PrimitiveType.Cylinder, headPivot, new Vector3(0f, 0.19f, 0.02f), new Vector3(6f, 0f, 0f), new Vector3(0.74f, 0.055f, 0.72f), bandMat);
+                    CreatePart("HeadbandTailL", PrimitiveType.Cube, headPivot, new Vector3(-0.18f, 0.16f, -0.36f), new Vector3(24f, -18f, 0f), new Vector3(0.08f, 0.34f, 0.04f), bandMat);
+                    CreatePart("HeadbandTailR", PrimitiveType.Cube, headPivot, new Vector3(0.18f, 0.16f, -0.36f), new Vector3(24f, 18f, 0f), new Vector3(0.08f, 0.34f, 0.04f), bandMat);
                     break;
                 }
             }
         }
 
-        static Transform CreateLimb(string name, Transform parent, Vector3 localPos, Vector3 localEuler, float length, Material upperMat, Material tipMat)
+        static Transform CreateArm(string name, Transform parent, Vector3 localPos, Vector3 localEuler, Material upperMat, Material gloveMat)
         {
             var pivot = new GameObject(name).transform;
             pivot.SetParent(parent, false);
             pivot.localPosition = localPos;
             pivot.localRotation = Quaternion.Euler(localEuler);
 
-            CreatePart(name + "_Shaft", PrimitiveType.Capsule, pivot, new Vector3(0f, -length * 0.45f, 0f), Vector3.zero, new Vector3(0.14f, length * 0.55f, 0.14f), upperMat);
-            CreatePart(name + "_Tip", PrimitiveType.Sphere, pivot, new Vector3(0f, -length * 0.95f, 0.03f), Vector3.zero, new Vector3(0.17f, 0.16f, 0.19f), tipMat);
+            CreateMeshPart(name + "_Shaft", ProceduralCharMeshes.GetTaperedLimbMesh(), pivot, Vector3.zero, Vector3.zero, new Vector3(1.0f, 0.95f, 1.0f), upperMat);
+            CreateMeshPart(name + "_Glove", ProceduralCharMeshes.GetGauntletMesh(), pivot, new Vector3(0f, -0.22f, 0.02f), Vector3.zero, Vector3.one, gloveMat);
             return pivot;
+        }
+
+        static Transform CreateLeg(string name, Transform parent, Vector3 localPos, Vector3 localEuler, Material skinMat, Material bootMat)
+        {
+            var pivot = new GameObject(name).transform;
+            pivot.SetParent(parent, false);
+            pivot.localPosition = localPos;
+            pivot.localRotation = Quaternion.Euler(localEuler);
+
+            CreateMeshPart(name + "_Shaft", ProceduralCharMeshes.GetTaperedLimbMesh(), pivot, Vector3.zero, Vector3.zero, new Vector3(1.05f, 1.0f, 1.05f), skinMat);
+            CreateMeshPart(name + "_Boot", ProceduralCharMeshes.GetChibiBootMesh(), pivot, new Vector3(0f, -0.23f, 0.03f), Vector3.zero, Vector3.one, bootMat);
+            return pivot;
+        }
+
+        static GameObject CreateMeshPart(string name, Mesh mesh, Transform parent, Vector3 localPos, Vector3 localEuler, Vector3 localScale, Material mat)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = Quaternion.Euler(localEuler);
+            go.transform.localScale = localScale;
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            if (mat != null) mr.sharedMaterial = mat;
+            return go;
         }
 
         static GameObject CreatePart(string name, PrimitiveType type, Transform parent, Vector3 localPos, Vector3 localEuler, Vector3 localScale, Material mat)

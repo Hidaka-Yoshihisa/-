@@ -4,6 +4,7 @@ namespace RedHoodSurvivor
 {
     /// <summary>
     /// Pooled ground burning/hellfire hazard zone spawned by Granny's Wine and Vintage Hellfire.
+    /// Uses StorybookVfx Mode 4 (FlameZone) bubbling toon disc + rising flame sparks.
     /// </summary>
     public class HazardZone : MonoBehaviour
     {
@@ -11,26 +12,28 @@ namespace RedHoodSurvivor
         private float _damagePerTick;
         private float _tickInterval;
         private float _tickTimer;
+        private float _sparkTimer;
         private float _remainingLife;
         private float _totalLife;
+        private bool _hellfire;
         private System.Action<HazardZone> _onRelease;
-        private Renderer _renderer;
+        private MeshRenderer _renderer;
         private Material _wineMat;
         private Material _hellfireMat;
 
         void Awake()
         {
-            _wineMat = ToonMaterialFactory.CreateToon(Palette.AccentWine, 1.2f, 0.35f, Palette.AccentWine * 0.9f);
-            _hellfireMat = ToonMaterialFactory.CreateToon(Palette.AccentHellfire, 1.2f, 0.45f, Palette.AccentHellfire * 1.25f);
+            _wineMat = ToonMaterialFactory.CreateVfx(Palette.AccentWine, Palette.AccentHellfire, 4, 3.2f, 0.78f);
+            _hellfireMat = ToonMaterialFactory.CreateVfx(Palette.AccentHellfire, Palette.VfxCoreWhite, 4, 4.4f, 0.86f);
 
-            var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            disc.name = "HazardDisc";
-            var c = disc.GetComponent<Collider>();
-            if (c != null) Destroy(c);
+            var disc = new GameObject("HazardDisc");
             disc.transform.SetParent(transform, false);
-            disc.transform.localPosition = new Vector3(0f, 0.03f, 0f);
-            disc.transform.localScale = new Vector3(2f, 0.02f, 2f);
-            _renderer = disc.GetComponent<Renderer>();
+            disc.transform.localPosition = new Vector3(0f, 0.04f, 0f);
+            var mf = disc.AddComponent<MeshFilter>();
+            mf.sharedMesh = ProceduralVfxMeshes.GetSoftDisc();
+            _renderer = disc.AddComponent<MeshRenderer>();
+            _renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _renderer.receiveShadows = false;
         }
 
         public void Setup(Vector3 pos, float radius, float damagePerTick, float tickInterval, float duration, bool hellfire, System.Action<HazardZone> onRelease)
@@ -41,14 +44,16 @@ namespace RedHoodSurvivor
             _damagePerTick = damagePerTick;
             _tickInterval = Mathf.Max(0.12f, tickInterval);
             _tickTimer = 0.05f;
+            _sparkTimer = 0.12f;
             _remainingLife = duration;
             _totalLife = Mathf.Max(0.1f, duration);
+            _hellfire = hellfire;
             _onRelease = onRelease;
 
             if (_renderer != null)
             {
                 _renderer.sharedMaterial = hellfire ? _hellfireMat : _wineMat;
-                _renderer.transform.localScale = new Vector3(radius * 2f, 0.02f, radius * 2f);
+                _renderer.transform.localScale = new Vector3(radius, 1f, radius);
             }
         }
 
@@ -68,8 +73,20 @@ namespace RedHoodSurvivor
             {
                 float fade = Mathf.Clamp01(_remainingLife / Mathf.Min(0.6f, _totalLife));
                 float pulse = 1f + Mathf.Sin(Time.time * 9f) * 0.04f;
-                float d = _radius * 2f * fade * pulse;
-                _renderer.transform.localScale = new Vector3(d, 0.02f, d);
+                float r = _radius * fade * pulse;
+                _renderer.transform.localScale = new Vector3(r, 1f, r);
+            }
+
+            _sparkTimer -= dt;
+            if (_sparkTimer <= 0f)
+            {
+                _sparkTimer = _hellfire ? 0.22f : 0.35f;
+                if (FeelAndVfxManager.Instance != null)
+                {
+                    Vector2 rnd = UnityEngine.Random.insideUnitCircle * (_radius * 0.65f);
+                    FeelAndVfxManager.Instance.PlayBurst(transform.position + new Vector3(rnd.x, 0.25f, rnd.y),
+                        _hellfire ? Palette.AccentHellfire : Palette.AccentWine, 4, 0.7f, 0.8f);
+                }
             }
 
             _tickTimer -= dt;

@@ -57,21 +57,22 @@ namespace RedHoodSurvivor
         private float _hoodTimer = 0.6f;
 
         private RedHoodController _player;
-        private ObjectPool<Transform> _fxSlashPool;
-        private ObjectPool<Transform> _fxRingPool;
+        private ObjectPool<VfxMeshEffect> _vfxPool;
         private ObjectPool<ProjectileEntity> _projPool;
         private ObjectPool<HazardZone> _zonePool;
 
-        private Material _punchMat;
-        private Material _meteorMat;
-        private Material _hoodMat;
-        private Material _danceMat;
-        private Material _breadMat;
-        private Material _excalMat;
-        private Material _windMat;
-        private Material _tempestMat;
-        private Material _auraMat;
-        private Material _infernoMat;
+        private Material _punchVfxMat;
+        private Material _meteorVfxMat;
+        private Material _hoodVfxMat;
+        private Material _danceVfxMat;
+        private Material _breadVfxMat;
+        private Material _excalVfxMat;
+        private Material _windRingVfxMat;
+        private Material _windConeVfxMat;
+        private Material _tempestRingVfxMat;
+        private Material _tempestConeVfxMat;
+        private Material _auraVfxMat;
+        private Material _infernoVfxMat;
 
         private Transform _auraRingVisual;
         private Renderer _auraRingRenderer;
@@ -83,49 +84,31 @@ namespace RedHoodSurvivor
             _levels[UpgradeKind.WeaponPunch] = 1;
             _levels[UpgradeKind.WeaponHoodSweep] = 1;
 
-            _punchMat = ToonMaterialFactory.CreateToon(Palette.RedHoodPrimary, 1.5f, 0.4f, Palette.AccentAura * 1.1f);
-            _meteorMat = ToonMaterialFactory.CreateToon(Palette.AccentEvoGold, 1.5f, 0.5f, Palette.AccentAura * 1.5f);
-            _hoodMat = ToonMaterialFactory.CreateToon(Palette.AccentDanger, 1.5f, 0.4f, Palette.RedHoodPrimary * 0.9f);
-            _danceMat = ToonMaterialFactory.CreateToon(Palette.RedHoodPrimary, 1.6f, 0.5f, Palette.AccentDanger * 1.4f);
-            _breadMat = ToonMaterialFactory.CreateToon(Palette.AccentBread, 1.8f, 0.3f, Palette.AccentXP * 0.35f);
-            _excalMat = ToonMaterialFactory.CreateToon(Palette.AccentEvoGold, 1.8f, 0.5f, Palette.AccentXP * 1.35f);
-            _windMat = ToonMaterialFactory.CreateToon(Palette.AccentWind, 1.4f, 0.35f, Palette.AccentWind * 0.7f);
-            _tempestMat = ToonMaterialFactory.CreateToon(Palette.AccentMikiri, 1.4f, 0.45f, Palette.AccentWind * 1.25f);
-            _auraMat = ToonMaterialFactory.CreateToon(Palette.AccentAura, 1.2f, 0.35f, Palette.AccentAura * 0.65f);
-            _infernoMat = ToonMaterialFactory.CreateToon(Palette.AccentDanger, 1.2f, 0.45f, Palette.AccentAura * 1.25f);
+            _punchVfxMat = ToonMaterialFactory.CreateVfx(Palette.RedHoodPrimary, Palette.VfxCoreWhite, 0, 5.5f, 0.94f);
+            _meteorVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentEvoGold, Palette.VfxCoreWhite, 0, 6.5f, 0.96f);
+            _hoodVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentDanger, Palette.VfxCoreWhite, 1, 5.0f, 0.90f);
+            _danceVfxMat = ToonMaterialFactory.CreateVfx(Palette.RedHoodPrimary, Palette.AccentEvoGold, 0, 6.5f, 0.95f);
+            _breadVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentBread, Palette.VfxCoreWhite, 0, 4.5f, 0.92f);
+            _excalVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentEvoGold, Palette.VfxCoreWhite, 0, 5.8f, 0.96f);
+            _windRingVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentWind, Palette.VfxCoreWhite, 1, 5.5f, 0.88f);
+            _windConeVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentWind, Palette.VfxCoreWhite, 2, 7.0f, 0.85f);
+            _tempestRingVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentMikiri, Palette.VfxCoreWhite, 1, 6.5f, 0.92f);
+            _tempestConeVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentMikiri, Palette.VfxCoreWhite, 2, 8.5f, 0.90f);
+            _auraVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentAura, Palette.VfxCoreWhite, 1, 3.0f, 0.56f);
+            _infernoVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentDanger, Palette.AccentAura, 4, 4.2f, 0.65f);
 
-            _fxSlashPool = new ObjectPool<Transform>(
+            _vfxPool = new ObjectPool<VfxMeshEffect>(
                 createFunc: () =>
                 {
-                    var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    go.name = "AttackFxMesh";
-                    var c = go.GetComponent<Collider>();
-                    if (c != null) Destroy(c);
-                    return go.transform;
+                    var go = new GameObject("AttackVfxMesh");
+                    return go.AddComponent<VfxMeshEffect>();
                 },
-                actionOnGet: t => t.gameObject.SetActive(true),
-                actionOnRelease: t => t.gameObject.SetActive(false),
-                actionOnDestroy: t => { if (t != null) Destroy(t.gameObject); },
+                actionOnGet: fx => fx.gameObject.SetActive(true),
+                actionOnRelease: fx => fx.gameObject.SetActive(false),
+                actionOnDestroy: fx => { if (fx != null) Destroy(fx.gameObject); },
                 collectionCheck: false,
-                defaultCapacity: 16,
-                maxSize: 64
-            );
-
-            _fxRingPool = new ObjectPool<Transform>(
-                createFunc: () =>
-                {
-                    var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    go.name = "AttackRingFxMesh";
-                    var c = go.GetComponent<Collider>();
-                    if (c != null) Destroy(c);
-                    return go.transform;
-                },
-                actionOnGet: t => t.gameObject.SetActive(true),
-                actionOnRelease: t => t.gameObject.SetActive(false),
-                actionOnDestroy: t => { if (t != null) Destroy(t.gameObject); },
-                collectionCheck: false,
-                defaultCapacity: 8,
-                maxSize: 28
+                defaultCapacity: 20,
+                maxSize: 72
             );
 
             _projPool = new ObjectPool<ProjectileEntity>(
@@ -164,15 +147,16 @@ namespace RedHoodSurvivor
 
         void BuildAuraRingVisual()
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            go.name = "HakiAuraRing";
-            var c = go.GetComponent<Collider>();
-            if (c != null) Destroy(c);
+            var go = new GameObject("HakiAuraRing");
             go.transform.SetParent(transform, false);
-            go.transform.localPosition = new Vector3(0f, 0.03f, 0f);
-            go.transform.localScale = new Vector3(5f, 0.015f, 5f);
-            _auraRingRenderer = go.GetComponent<Renderer>();
-            _auraRingRenderer.sharedMaterial = _auraMat;
+            go.transform.localPosition = new Vector3(0f, 0.04f, 0f);
+            go.transform.localScale = new Vector3(2.8f, 1f, 2.8f);
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = ProceduralVfxMeshes.GetSoftDisc();
+            _auraRingRenderer = go.AddComponent<MeshRenderer>();
+            _auraRingRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _auraRingRenderer.receiveShadows = false;
+            _auraRingRenderer.sharedMaterial = _auraVfxMat;
             go.SetActive(false);
             _auraRingVisual = go.transform;
         }
@@ -384,11 +368,11 @@ namespace RedHoodSurvivor
             if (_auraRingVisual == null) return;
             if (!_auraRingVisual.gameObject.activeSelf) _auraRingVisual.gameObject.SetActive(true);
             float radius = GetAuraRadius(evo);
-            float pulse = 1f + Mathf.Sin(Time.time * 7f) * 0.05f;
-            _auraRingVisual.localScale = new Vector3(radius * 2f * pulse, 0.015f, radius * 2f * pulse);
+            float pulse = 1f + Mathf.Sin(Time.time * 7f) * 0.04f;
+            _auraRingVisual.localScale = new Vector3(radius * pulse, 1f, radius * pulse);
             if (_auraRingRenderer != null)
             {
-                _auraRingRenderer.sharedMaterial = evo ? _infernoMat : _auraMat;
+                _auraRingRenderer.sharedMaterial = evo ? _infernoVfxMat : _auraVfxMat;
             }
         }
 
@@ -407,14 +391,17 @@ namespace RedHoodSurvivor
             float kb = (evo ? 13f : 7.5f + PunchLevel * 0.8f) * KnockbackMultiplier * (awakened ? 2f : 1f);
 
             int punches = evo ? 5 : (awakened ? 3 : 2);
-            Material mat = evo ? _meteorMat : _punchMat;
+            Material mat = evo ? _meteorVfxMat : _punchVfxMat;
             for (int p = 0; p < punches; p++)
             {
                 float offset = p - (punches - 1) * 0.5f;
-                Vector3 dir = Quaternion.Euler(0f, offset * (evo ? 10f : 5f), 0f) * aim;
-                Vector3 side = Vector3.Cross(Vector3.up, dir) * (offset * 0.42f);
-                SpawnSlashFx(origin + Vector3.up * 0.7f + dir * (1.6f + Mathf.Abs(offset) * 0.25f) + side,
-                    Quaternion.LookRotation(dir), new Vector3(evo ? 0.72f : 0.55f, 0.48f, evo ? 2.8f : 2.0f), mat, 0.14f);
+                Vector3 dir = Quaternion.Euler(0f, offset * (evo ? 12f : 7f), 0f) * aim;
+                Vector3 side = Vector3.Cross(Vector3.up, dir) * (offset * 0.32f);
+                Quaternion rot = Quaternion.LookRotation(dir) * Quaternion.Euler(0f, 0f, (p % 2 == 0 ? 18f : -18f));
+                float scale = (evo ? 2.4f : 1.75f) * AreaMultiplier;
+                SpawnVfx(ProceduralVfxMeshes.GetCrescentArc(), mat,
+                    origin + Vector3.up * (0.68f + (p % 2) * 0.14f) + dir * (0.85f + Mathf.Abs(offset) * 0.2f) + side,
+                    rot, new Vector3(scale * 0.55f, 1f, scale * 0.55f), new Vector3(scale * 1.15f, 1.2f, scale * 1.35f), 0f, 0.18f);
             }
 
             bool hitAny = false;
@@ -457,7 +444,12 @@ namespace RedHoodSurvivor
             float dmg = (evo ? 26f : 19f + (SpinKickLevel - 1) * 6f) * DamageMultiplier;
             float kb = (evo ? 14f : 10f) * KnockbackMultiplier * (awakened ? 2f : 1f);
 
-            SpawnRingFx(origin + Vector3.up * 0.45f, radius * 2f, evo ? _tempestMat : _windMat, evo ? 0.28f : 0.22f);
+            Material ringMat = evo ? _tempestRingVfxMat : _windRingVfxMat;
+            Material coneMat = evo ? _tempestConeVfxMat : _windConeVfxMat;
+            SpawnVfx(ProceduralVfxMeshes.GetHollowRing(), ringMat, origin + Vector3.up * 0.32f, Quaternion.identity,
+                new Vector3(radius * 0.45f, 1f, radius * 0.45f), new Vector3(radius, 1f, radius), 480f, evo ? 0.30f : 0.24f);
+            SpawnVfx(ProceduralVfxMeshes.GetTornadoCone(), coneMat, origin + Vector3.up * 0.08f, Quaternion.identity,
+                new Vector3(radius * 0.35f, 0.7f, radius * 0.35f), new Vector3(radius * 0.78f, 1.35f, radius * 0.78f), 640f, evo ? 0.32f : 0.25f);
             DamageInRadius(origin, radius, dmg, kb);
 
             if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayWhip();
@@ -502,11 +494,13 @@ namespace RedHoodSurvivor
             float kb = (evo ? 20f : 14f) * KnockbackMultiplier * (awakened ? 2f : 1f);
 
             Vector3 aim = _player != null ? _player.FacingDirection : Vector3.forward;
-            Material mat = evo ? _excalMat : _breadMat;
-            SpawnSlashFx(origin + Vector3.up * 0.65f + aim * 1.6f, Quaternion.LookRotation(aim), new Vector3(radius * 1.55f, evo ? 0.50f : 0.35f, evo ? 1.25f : 0.9f), mat, 0.28f);
+            Material mat = evo ? _excalVfxMat : _breadVfxMat;
+            SpawnVfx(ProceduralVfxMeshes.GetCrescentArc(), mat, origin + Vector3.up * 0.62f, Quaternion.LookRotation(aim),
+                new Vector3(radius * 0.6f, 1f, radius * 0.6f), new Vector3(radius * 1.12f, 1.2f, radius * 1.12f), 260f, 0.28f);
             if (evo)
             {
-                SpawnSlashFx(origin + Vector3.up * 0.70f - aim * 1.2f, Quaternion.LookRotation(-aim), new Vector3(radius * 1.35f, 0.45f, 1.15f), mat, 0.28f);
+                SpawnVfx(ProceduralVfxMeshes.GetCrescentArc(), mat, origin + Vector3.up * 0.76f, Quaternion.LookRotation(-aim),
+                    new Vector3(radius * 0.6f, 1f, radius * 0.6f), new Vector3(radius * 1.12f, 1.2f, radius * 1.12f), -260f, 0.28f);
             }
 
             DamageInRadius(origin, radius, dmg, kb);
@@ -564,13 +558,15 @@ namespace RedHoodSurvivor
             float dmg = (evo ? 44f : 18f + (HoodLevel - 1) * 7f) * DamageMultiplier;
             float kb = (evo ? 14f : 9f) * KnockbackMultiplier * (awakened ? 2f : 1f);
 
-            SpawnRingFx(origin + Vector3.up * 0.55f, radius * 2f, evo ? _danceMat : _hoodMat, 0.22f);
+            SpawnVfx(ProceduralVfxMeshes.GetHollowRing(), evo ? _danceVfxMat : _hoodVfxMat, origin + Vector3.up * 0.48f, Quaternion.identity,
+                new Vector3(radius * 0.45f, 1f, radius * 0.45f), new Vector3(radius, 1f, radius), 420f, 0.24f);
             if (evo)
             {
-                for (int b = 0; b < 8; b++)
+                for (int b = 0; b < 4; b++)
                 {
-                    Vector3 bladeDir = Quaternion.Euler(0f, b * 45f, 0f) * Vector3.forward;
-                    SpawnSlashFx(origin + Vector3.up * 0.6f + bladeDir * (radius * 0.55f), Quaternion.LookRotation(bladeDir), new Vector3(0.32f, 0.24f, radius), _danceMat, 0.22f);
+                    Quaternion rot = Quaternion.Euler(0f, b * 90f + Random.Range(-15f, 15f), 0f);
+                    SpawnVfx(ProceduralVfxMeshes.GetCrescentArc(), _danceVfxMat, origin + Vector3.up * 0.58f, rot,
+                        new Vector3(radius * 0.55f, 1f, radius * 0.55f), new Vector3(radius, 1.15f, radius), 540f, 0.24f);
                 }
             }
 
@@ -585,6 +581,7 @@ namespace RedHoodSurvivor
             if (FeelAndVfxManager.Instance != null)
             {
                 FeelAndVfxManager.Instance.PlayBurst(center + Vector3.up * 0.5f, color, 12, 1.3f, 1.15f);
+                FeelAndVfxManager.Instance.PlayShockwaveRing(center, 0.8f, radius * 2f, color, Palette.VfxCoreWhite, 0.24f);
             }
             if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayExplosion();
         }
@@ -647,38 +644,15 @@ namespace RedHoodSurvivor
             _projPool.Release(proj);
         }
 
-        void SpawnSlashFx(Vector3 pos, Quaternion rot, Vector3 scale, Material mat, float life)
+        void SpawnVfx(Mesh mesh, Material mat, Vector3 pos, Quaternion rot, Vector3 startScale, Vector3 endScale, float spinDegPerSec, float life)
         {
-            var t = _fxSlashPool.Get();
-            t.position = pos;
-            t.rotation = rot;
-            t.localScale = scale;
-            t.GetComponent<Renderer>().sharedMaterial = mat;
-            StartCoroutine(AnimateFx(t, _fxSlashPool, scale, life));
+            var fx = _vfxPool.Get();
+            fx.Play(mesh, mat, pos, rot, startScale, endScale, spinDegPerSec, life, ReleaseVfx);
         }
 
-        void SpawnRingFx(Vector3 pos, float diameter, Material mat, float life)
+        void ReleaseVfx(VfxMeshEffect fx)
         {
-            var t = _fxRingPool.Get();
-            t.position = pos;
-            t.rotation = Quaternion.identity;
-            Vector3 targetScale = new Vector3(diameter, 0.06f, diameter);
-            t.localScale = targetScale * 0.35f;
-            t.GetComponent<Renderer>().sharedMaterial = mat;
-            StartCoroutine(AnimateFx(t, _fxRingPool, targetScale, life));
-        }
-
-        IEnumerator AnimateFx(Transform t, ObjectPool<Transform> pool, Vector3 targetScale, float life)
-        {
-            float elapsed = 0f;
-            while (elapsed < life)
-            {
-                elapsed += Time.deltaTime;
-                float u = Mathf.Clamp01(elapsed / life);
-                t.localScale = Vector3.Lerp(targetScale * 0.6f, targetScale * 1.15f, Ease.OutCubic(u)) * (1f - u * 0.45f);
-                yield return null;
-            }
-            pool.Release(t);
+            _vfxPool.Release(fx);
         }
     }
 }

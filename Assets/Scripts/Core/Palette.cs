@@ -22,6 +22,12 @@ namespace RedHoodSurvivor
         public static readonly Color RedHoodHair = Hex("#4A2C2A");
         public static readonly Color RedHoodSkin = Hex("#FCE1CE");
         public static readonly Color RedHoodBasket = Hex("#B9834F");
+        public static readonly Color FaceBlush = Hex("#F59AA8");
+        public static readonly Color FaceMouth = Hex("#C85A66");
+        public static readonly Color FaceEyeHighlight = Hex("#FFFDF8");
+        public static readonly Color VfxCoreWhite = Hex("#FFF9E8");
+        public static readonly Color WolfInnerEar = Hex("#C98A92");
+        public static readonly Color WolfFang = Hex("#F4EFE6");
 
         // Dress-Up Cosmetics
         public static readonly Color HoodCrimson = RedHoodPrimary;

@@ -32,8 +32,10 @@ namespace RedHoodSurvivor
 
             if (FeelAndVfxManager.Instance != null)
             {
-                FeelAndVfxManager.Instance.PlayBurst(pos + Vector3.up * 0.8f, Palette.AccentAura, 24, 1.8f, 1.4f);
-                FeelAndVfxManager.Instance.SpawnFloatingText(pos + Vector3.up * 1.9f, "BATTLE TRIBE AWAKENING!", Palette.AccentAura, 1.55f);
+                FeelAndVfxManager.Instance.PlayBurst(pos + Vector3.up * 0.8f, Palette.AccentAura, 26, 1.8f, 1.4f);
+                FeelAndVfxManager.Instance.PlayShockwaveRing(pos, 1.6f, 12.0f, Palette.AccentAura, Palette.VfxCoreWhite, 0.45f);
+                FeelAndVfxManager.Instance.PlayVortexBurst(pos, 3.8f, Palette.AccentEvoGold, Palette.VfxCoreWhite, 0.55f);
+                FeelAndVfxManager.Instance.SpawnFloatingText(pos + Vector3.up * 1.9f, "戦闘民族覚醒！", Palette.AccentAura, 1.55f);
                 FeelAndVfxManager.Instance.FireImpulse(0.65f);
             }
             if (SynthAudioManager.Instance != null)

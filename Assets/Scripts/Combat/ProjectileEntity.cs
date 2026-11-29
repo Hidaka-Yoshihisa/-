@@ -13,7 +13,7 @@ namespace RedHoodSurvivor
 
     /// <summary>
     /// Pooled projectile entity for Ki Wave, Crimson Wolf Beam, Gift Basket ricochets,
-    /// and lobbed Granny's Wine bottles.
+    /// and lobbed Granny's Wine bottles, with custom 3D meshes and ribbon TrailRenderer.
     /// </summary>
     public class ProjectileEntity : MonoBehaviour
     {
@@ -36,27 +36,37 @@ namespace RedHoodSurvivor
         private System.Action<ProjectileEntity> _onRelease;
         private System.Action<Vector3, float, float, float, bool> _onSpawnZone;
 
-        private Renderer _renderer;
+        private MeshFilter _filter;
+        private MeshRenderer _renderer;
+        private TrailRenderer _trail;
         private Material _kiMat;
         private Material _beamMat;
         private Material _basketMat;
         private Material _evoBasketMat;
         private Material _wineMat;
+        private Material _trailMat;
 
         void Awake()
         {
-            _kiMat = ToonMaterialFactory.CreateToon(Palette.AccentMikiri, 1.2f, 0.45f, Palette.AccentMikiri * 1.2f);
-            _beamMat = ToonMaterialFactory.CreateToon(Palette.RedHoodPrimary, 1.4f, 0.5f, Palette.AccentDanger * 1.5f);
+            _kiMat = ToonMaterialFactory.CreateVfx(Palette.AccentMikiri, Palette.VfxCoreWhite, 3, 6f, 0.94f);
+            _beamMat = ToonMaterialFactory.CreateVfx(Palette.RedHoodPrimary, Palette.VfxCoreWhite, 3, 8f, 0.96f);
             _basketMat = ToonMaterialFactory.CreateToon(Palette.RedHoodBasket, 1.8f, 0.25f);
             _evoBasketMat = ToonMaterialFactory.CreateToon(Palette.AccentEvoGold, 1.8f, 0.4f, Palette.AccentEvoGold * 0.8f);
             _wineMat = ToonMaterialFactory.CreateToon(Palette.AccentWine, 1.6f, 0.35f, Palette.AccentWine * 0.7f);
 
-            var mesh = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            mesh.name = "ProjMesh";
-            var c = mesh.GetComponent<Collider>();
-            if (c != null) Destroy(c);
-            mesh.transform.SetParent(transform, false);
-            _renderer = mesh.GetComponent<Renderer>();
+            _trailMat = new Material(Shader.Find("Sprites/Default"));
+            _trailMat.mainTexture = ProceduralVfxMeshes.GetSparkSpriteTexture();
+
+            var meshGo = new GameObject("ProjMesh");
+            meshGo.transform.SetParent(transform, false);
+            _filter = meshGo.AddComponent<MeshFilter>();
+            _renderer = meshGo.AddComponent<MeshRenderer>();
+
+            _trail = gameObject.AddComponent<TrailRenderer>();
+            _trail.sharedMaterial = _trailMat;
+            _trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _trail.receiveShadows = false;
+            _trail.minVertexDistance = 0.15f;
         }
 
         public void SetupLinear(ProjectileMode mode, Vector3 pos, Vector3 dir, float speed, float damage, float knockback, float hitRadius, float life, int bounces, bool evolved, System.Action<ProjectileEntity> onRelease)
@@ -80,22 +90,29 @@ namespace RedHoodSurvivor
             _onSpawnZone = null;
             _hitWolves.Clear();
 
-            if (_renderer != null)
+            if (_renderer != null && _filter != null)
             {
+                _renderer.transform.localRotation = Quaternion.identity;
                 if (mode == ProjectileMode.KiBeam)
                 {
+                    _filter.sharedMesh = ProceduralVfxMeshes.GetEnergyLance();
                     _renderer.sharedMaterial = _beamMat;
-                    _renderer.transform.localScale = new Vector3(hitRadius * 1.6f, hitRadius * 1.2f, hitRadius * 3.2f);
+                    _renderer.transform.localScale = new Vector3(hitRadius * 1.4f, hitRadius * 1.2f, hitRadius * 2.3f);
+                    ConfigureTrail(0.22f, 0.42f, Palette.RedHoodPrimary, Palette.AccentEvoGold);
                 }
                 else if (mode == ProjectileMode.KiOrb)
                 {
+                    _filter.sharedMesh = ProceduralVfxMeshes.GetEnergyLance();
                     _renderer.sharedMaterial = _kiMat;
-                    _renderer.transform.localScale = Vector3.one * (hitRadius * 1.6f);
+                    _renderer.transform.localScale = new Vector3(hitRadius * 1.0f, hitRadius * 1.0f, hitRadius * 1.25f);
+                    ConfigureTrail(0.20f, 0.24f, Palette.AccentMikiri, Palette.VfxCoreWhite);
                 }
                 else
                 {
+                    _filter.sharedMesh = ProceduralCharMeshes.GetWickerBasketMesh();
                     _renderer.sharedMaterial = evolved ? _evoBasketMat : _basketMat;
-                    _renderer.transform.localScale = new Vector3(hitRadius * 1.4f, hitRadius * 1.0f, hitRadius * 1.4f);
+                    _renderer.transform.localScale = Vector3.one * (hitRadius * 2.2f);
+                    ConfigureTrail(0.24f, 0.26f, evolved ? Palette.AccentEvoGold : Palette.RedHoodBasket, Palette.VfxCoreWhite);
                 }
             }
         }
@@ -118,11 +135,29 @@ namespace RedHoodSurvivor
             _onRelease = onRelease;
             _hitWolves.Clear();
 
-            if (_renderer != null)
+            if (_renderer != null && _filter != null)
             {
+                _filter.sharedMesh = ProceduralCharMeshes.GetWineBottleMesh();
                 _renderer.sharedMaterial = _wineMat;
-                _renderer.transform.localScale = new Vector3(0.32f, 0.48f, 0.32f);
+                _renderer.transform.localRotation = Quaternion.identity;
+                _renderer.transform.localScale = Vector3.one * 1.35f;
+                ConfigureTrail(0.22f, 0.22f, evolved ? Palette.AccentHellfire : Palette.AccentWine, Palette.VfxCoreWhite);
             }
+        }
+
+        void ConfigureTrail(float time, float width, Color startCol, Color endCol)
+        {
+            if (_trail == null) return;
+            _trail.Clear();
+            _trail.time = time;
+            _trail.startWidth = width;
+            _trail.endWidth = 0.02f;
+            Color s = startCol;
+            s.a = 0.85f;
+            Color e = endCol;
+            e.a = 0f;
+            _trail.startColor = s;
+            _trail.endColor = e;
         }
 
         void Update()
@@ -145,7 +180,8 @@ namespace RedHoodSurvivor
                     _onSpawnZone?.Invoke(_targetPos, _zoneRadius, _zoneTickDmg, _zoneDuration, _evolved);
                     if (FeelAndVfxManager.Instance != null)
                     {
-                        FeelAndVfxManager.Instance.PlayBurst(_targetPos + Vector3.up * 0.25f, _evolved ? Palette.AccentHellfire : Palette.AccentWine, 10);
+                        FeelAndVfxManager.Instance.PlayBurst(_targetPos + Vector3.up * 0.25f, _evolved ? Palette.AccentHellfire : Palette.AccentWine, 12);
+                        FeelAndVfxManager.Instance.PlayShockwaveRing(_targetPos, 0.6f, _zoneRadius * 1.9f, _evolved ? Palette.AccentHellfire : Palette.AccentWine, Palette.VfxCoreWhite, 0.24f);
                     }
                     _onRelease?.Invoke(this);
                 }
@@ -225,6 +261,7 @@ namespace RedHoodSurvivor
             if (FeelAndVfxManager.Instance != null)
             {
                 FeelAndVfxManager.Instance.PlayBurst(center + Vector3.up * 0.4f, Palette.AccentEvoGold, 10, 1.2f, 1.0f);
+                FeelAndVfxManager.Instance.PlayShockwaveRing(center, 0.6f, 5.2f, Palette.AccentEvoGold, Palette.VfxCoreWhite, 0.22f);
             }
             if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayExplosion();
 

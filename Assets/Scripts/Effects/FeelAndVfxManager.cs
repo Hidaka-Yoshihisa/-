@@ -21,7 +21,10 @@ namespace RedHoodSurvivor
 
         private ObjectPool<ParticleSystem> _burstPool;
         private ObjectPool<TextMeshPro> _floatingTextPool;
+        private ObjectPool<VfxMeshEffect> _vfxMeshPool;
         private Material _particleMat;
+        private Material _ringFxMat;
+        private Material _vortexFxMat;
         private CinemachineImpulseSource _impulseSource;
         private ParticleSystem _ambientMotes;
 
@@ -41,6 +44,10 @@ namespace RedHoodSurvivor
 
             Shader spriteShader = Shader.Find("Sprites/Default");
             _particleMat = new Material(spriteShader);
+            _particleMat.mainTexture = ProceduralVfxMeshes.GetSparkSpriteTexture();
+
+            _ringFxMat = ToonMaterialFactory.CreateVfx(Palette.AccentMikiri, Palette.VfxCoreWhite, 1, 5f, 0.92f);
+            _vortexFxMat = ToonMaterialFactory.CreateVfx(Palette.AccentAura, Palette.VfxCoreWhite, 2, 6f, 0.85f);
 
             _burstPool = new ObjectPool<ParticleSystem>(
                 createFunc: CreatePooledBurst,
@@ -64,6 +71,21 @@ namespace RedHoodSurvivor
                 collectionCheck: false,
                 defaultCapacity: 24,
                 maxSize: 64
+            );
+
+            _vfxMeshPool = new ObjectPool<VfxMeshEffect>(
+                createFunc: () =>
+                {
+                    var go = new GameObject("FeelVfxMesh");
+                    go.transform.SetParent(transform, false);
+                    return go.AddComponent<VfxMeshEffect>();
+                },
+                actionOnGet: fx => fx.gameObject.SetActive(true),
+                actionOnRelease: fx => fx.gameObject.SetActive(false),
+                actionOnDestroy: fx => { if (fx != null) Destroy(fx.gameObject); },
+                collectionCheck: false,
+                defaultCapacity: 12,
+                maxSize: 40
             );
 
             CreateAmbientMotes();
@@ -197,6 +219,43 @@ namespace RedHoodSurvivor
             _floatingTextPool.Release(tmp);
         }
 
+        public void PlayShockwaveRing(Vector3 pos, float startDiameter, float endDiameter, Color edgeColor, Color coreColor, float duration = 0.34f)
+        {
+            if (_vfxMeshPool == null) return;
+            var fx = _vfxMeshPool.Get();
+            if (_ringFxMat != null)
+            {
+                _ringFxMat.SetColor("_BaseColor", edgeColor);
+                _ringFxMat.SetColor("_CoreColor", coreColor);
+            }
+            fx.Play(ProceduralVfxMeshes.GetHollowRing(), _ringFxMat,
+                pos + Vector3.up * 0.14f, Quaternion.identity,
+                new Vector3(startDiameter * 0.5f, 1f, startDiameter * 0.5f),
+                new Vector3(endDiameter * 0.5f, 1f, endDiameter * 0.5f),
+                240f, duration, ReleaseVfxMesh);
+        }
+
+        public void PlayVortexBurst(Vector3 pos, float diameter, Color edgeColor, Color coreColor, float duration = 0.45f)
+        {
+            if (_vfxMeshPool == null) return;
+            var fx = _vfxMeshPool.Get();
+            if (_vortexFxMat != null)
+            {
+                _vortexFxMat.SetColor("_BaseColor", edgeColor);
+                _vortexFxMat.SetColor("_CoreColor", coreColor);
+            }
+            fx.Play(ProceduralVfxMeshes.GetTornadoCone(), _vortexFxMat,
+                pos + Vector3.up * 0.05f, Quaternion.identity,
+                new Vector3(diameter * 0.3f, 0.8f, diameter * 0.3f),
+                new Vector3(diameter * 0.65f, 1.55f, diameter * 0.65f),
+                560f, duration, ReleaseVfxMesh);
+        }
+
+        void ReleaseVfxMesh(VfxMeshEffect fx)
+        {
+            _vfxMeshPool.Release(fx);
+        }
+
         public void PlayPickupFeedback(Vector3 pos, int xpAmount)
         {
             PlayBurst(pos + Vector3.up * 0.35f, Palette.AccentXP, 10, 0.9f, 0.9f);
@@ -206,12 +265,14 @@ namespace RedHoodSurvivor
         public void PlayPunchFeedback(Vector3 pos)
         {
             PlayBurst(pos, Palette.RedHoodPrimary, 8, 1.15f, 1.0f);
+            PlayShockwaveRing(pos, 0.5f, 2.2f, Palette.RedHoodPrimary, Palette.VfxCoreWhite, 0.18f);
             FireImpulse(ImpulseStrengthPunch);
         }
 
         public void PlayMikiriFeedback(Vector3 pos)
         {
             PlayBurst(pos + Vector3.up * 0.5f, Palette.AccentMikiri, 18, 1.5f, 1.35f);
+            PlayShockwaveRing(pos, 1.6f, 11.0f, Palette.AccentMikiri, Palette.VfxCoreWhite, 0.34f);
             SpawnFloatingText(pos + Vector3.up * 1.4f, "見切り！", Palette.AccentMikiri, 1.3f);
             FireImpulse(ImpulseStrengthMikiri);
             if (GameLoop.Instance != null) GameLoop.Instance.RequestHitStop(0.065f);
