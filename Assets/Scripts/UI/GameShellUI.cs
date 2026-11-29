@@ -8,7 +8,7 @@ namespace RedHoodSurvivor
 {
     /// <summary>
     /// ScreenSpace-Camera uGUI shell + HUD built strictly from Palette and styled TMP text.
-    /// Renders reliably across both screen and camera capture paths.
+    /// Includes Title, Granny's House Hub (Training + 3D Dress-up), HUD, Level-Up, Chest, Pause, and End screens.
     /// </summary>
     public class GameShellUI : MonoBehaviour
     {
@@ -16,6 +16,7 @@ namespace RedHoodSurvivor
 
         private Canvas _canvas;
         private GameObject _titlePanel;
+        private GameObject _hubPanel;
         private GameObject _hudPanel;
         private GameObject _levelUpPanel;
         private GameObject _chestPanel;
@@ -38,18 +39,47 @@ namespace RedHoodSurvivor
         private Image _spiritFill;
         private TextMeshProUGUI _bannerText;
 
+        // Hub UI
+        private TextMeshProUGUI _hubPeltsText;
+        private TextMeshProUGUI _hubPreviewSummary;
+        private Image _tabTrainingBg;
+        private Image _tabDressupBg;
+        private GameObject _hubTrainingTab;
+        private GameObject _hubDressupTab;
+        private int _hubTabIndex;
+
+        private readonly TextMeshProUGUI[] _trainTitleTexts = new TextMeshProUGUI[6];
+        private readonly Image[] _trainBtnBgs = new Image[6];
+        private readonly TextMeshProUGUI[] _trainBtnLabels = new TextMeshProUGUI[6];
+
+        private readonly Image[] _styleBtnBgs = new Image[5];
+        private readonly TextMeshProUGUI[] _styleBtnLabels = new TextMeshProUGUI[5];
+        private TextMeshProUGUI _hubStyleInfoText;
+
+        private readonly Image[] _outfitBtnBgs = new Image[5];
+        private readonly TextMeshProUGUI[] _outfitBtnLabels = new TextMeshProUGUI[5];
+
+        private readonly Image[] _hoodBtnBgs = new Image[5];
+        private readonly TextMeshProUGUI[] _hoodBtnLabels = new TextMeshProUGUI[5];
+
+        private readonly Image[] _accBtnBgs = new Image[4];
+        private readonly TextMeshProUGUI[] _accBtnLabels = new TextMeshProUGUI[4];
+
+        // Level-Up
         private readonly Button[] _choiceButtons = new Button[3];
         private readonly TextMeshProUGUI[] _choiceTitles = new TextMeshProUGUI[3];
         private readonly TextMeshProUGUI[] _choiceDescs = new TextMeshProUGUI[3];
         private readonly TextMeshProUGUI[] _choiceSynergies = new TextMeshProUGUI[3];
         private readonly Image[] _choiceAccents = new Image[3];
 
+        // Chest
         private Image _chestTrimImage;
         private TextMeshProUGUI _chestHeadingText;
         private TextMeshProUGUI _chestTitleText;
         private TextMeshProUGUI _chestRecipeText;
         private TextMeshProUGUI _chestDescText;
 
+        // End Screen
         private TextMeshProUGUI _endHeadingText;
         private TextMeshProUGUI _endStatsText;
         private TextMeshProUGUI _endRankText;
@@ -60,6 +90,7 @@ namespace RedHoodSurvivor
         private Coroutine _xpTweenRoutine;
         private Coroutine _hpTweenRoutine;
         private Coroutine _bannerRoutine;
+        private bool _isTransitioning;
 
         public float CurrentXpFillAmount => _xpFill != null ? _xpFill.fillAmount : 0f;
         public string ActiveBannerMessage => _bannerText != null && _bannerText.gameObject.activeSelf ? _bannerText.text : "";
@@ -89,6 +120,11 @@ namespace RedHoodSurvivor
                 loop.AwakeningChanged += OnAwakeningChanged;
             }
 
+            if (LiveServicesBootstrap.Instance != null)
+            {
+                LiveServicesBootstrap.Instance.ProgressChanged += RefreshHubUI;
+            }
+
             var player = FindAnyObjectByType<RedHoodController>();
             if (player != null)
             {
@@ -96,6 +132,15 @@ namespace RedHoodSurvivor
             }
 
             RefreshVisibility(loop != null ? loop.State : RunState.Title);
+            RefreshHubUI();
+        }
+
+        void OnDestroy()
+        {
+            if (LiveServicesBootstrap.Instance != null)
+            {
+                LiveServicesBootstrap.Instance.ProgressChanged -= RefreshHubUI;
+            }
         }
 
         void Update()
@@ -116,10 +161,23 @@ namespace RedHoodSurvivor
                 bool anyPress = (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame)
                              || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
                              || (Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame);
-                if (anyPress)
+                if (anyPress && !_isTransitioning)
                 {
                     if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayUiClick();
-                    StartCoroutine(TransitionAndStartRun());
+                    StartCoroutine(TransitionToHub());
+                }
+            }
+            else if (loop.State == RunState.Hub)
+            {
+                if (Keyboard.current != null)
+                {
+                    if (Keyboard.current.digit1Key.wasPressedThisFrame) SetHubTab(0);
+                    else if (Keyboard.current.digit2Key.wasPressedThisFrame) SetHubTab(1);
+                    else if ((Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.enterKey.wasPressedThisFrame) && !_isTransitioning)
+                    {
+                        if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayUiClick();
+                        StartCoroutine(TransitionAndStartRun());
+                    }
                 }
             }
             else if (loop.State == RunState.Playing)
@@ -142,11 +200,22 @@ namespace RedHoodSurvivor
             }
         }
 
+        IEnumerator TransitionToHub()
+        {
+            _isTransitioning = true;
+            yield return Ease.Tween(0.16f, a => SetFadeAlpha(a), Ease.OutCubic, true);
+            GameLoop.Instance?.OpenHub();
+            yield return Ease.Tween(0.20f, a => SetFadeAlpha(1f - a), Ease.OutCubic, true);
+            _isTransitioning = false;
+        }
+
         IEnumerator TransitionAndStartRun()
         {
+            _isTransitioning = true;
             yield return Ease.Tween(0.18f, a => SetFadeAlpha(a), Ease.OutCubic, true);
             GameLoop.Instance?.StartRun();
             yield return Ease.Tween(0.22f, a => SetFadeAlpha(1f - a), Ease.OutCubic, true);
+            _isTransitioning = false;
         }
 
         void SetFadeAlpha(float a)
@@ -155,6 +224,146 @@ namespace RedHoodSurvivor
             Color c = Palette.Shadow;
             c.a = Mathf.Clamp01(a);
             _fadeOverlay.color = c;
+        }
+
+        public void SetHubTab(int tabIndex)
+        {
+            _hubTabIndex = tabIndex == 1 ? 1 : 0;
+            if (_hubTrainingTab != null) _hubTrainingTab.SetActive(_hubTabIndex == 0);
+            if (_hubDressupTab != null) _hubDressupTab.SetActive(_hubTabIndex == 1);
+            if (_tabTrainingBg != null) _tabTrainingBg.color = _hubTabIndex == 0 ? Palette.RedHoodPrimary : Palette.UiPanelLight;
+            if (_tabDressupBg != null) _tabDressupBg.color = _hubTabIndex == 1 ? Palette.RedHoodPrimary : Palette.UiPanelLight;
+            RefreshHubUI();
+        }
+
+        public void RefreshHubUI()
+        {
+            var services = LiveServicesBootstrap.Instance;
+            if (services == null || services.Progress == null) return;
+
+            var p = services.Progress;
+            p.EnsureDefaults();
+
+            if (_hubPeltsText != null)
+            {
+                _hubPeltsText.text = $"WOLF PELTS: {p.wolfPelts}P   |   CLEARS: {p.totalClears}";
+            }
+
+            StyleId activeStyle = (StyleId)p.selectedStyle;
+            CosmeticLoadout loadout = p.GetLoadout();
+            var styleMeta = MetaProgressionDatabase.GetStyle(activeStyle);
+            var outfitMeta = MetaProgressionDatabase.GetOutfit(loadout.Outfit);
+            var hoodMeta = MetaProgressionDatabase.GetHoodColor(loadout.HoodColor);
+            var accMeta = MetaProgressionDatabase.GetAccessory(loadout.Accessory);
+
+            if (_hubPreviewSummary != null)
+            {
+                _hubPreviewSummary.text = $"{styleMeta.Name}  |  {outfitMeta.Name}  |  {hoodMeta.Name}  |  {accMeta.Name}";
+            }
+
+            // Refresh 6 Training cards
+            for (int i = 0; i < MetaProgressionDatabase.AllTrainings.Length && i < 6; i++)
+            {
+                var t = MetaProgressionDatabase.AllTrainings[i];
+                int lv = p.GetTrainingLevel(t.Kind);
+                bool maxed = lv >= MetaProgressionDatabase.MaxTrainingLevel;
+                int cost = MetaProgressionDatabase.GetTrainingCost(lv);
+
+                if (_trainTitleTexts[i] != null)
+                {
+                    _trainTitleTexts[i].text = $"{t.Name}   LV {lv}/{MetaProgressionDatabase.MaxTrainingLevel}";
+                }
+                if (_trainBtnLabels[i] != null)
+                {
+                    _trainBtnLabels[i].text = maxed ? "MAXED" : $"TRAIN ({cost}P)";
+                }
+                if (_trainBtnBgs[i] != null)
+                {
+                    _trainBtnBgs[i].color = maxed
+                        ? Palette.AccentEvoGold
+                        : (p.wolfPelts >= cost ? Palette.AccentHeal : Palette.UiBorder);
+                }
+            }
+
+            // Refresh 5 Styles
+            for (int i = 0; i < MetaProgressionDatabase.AllStyles.Length && i < 5; i++)
+            {
+                var s = MetaProgressionDatabase.AllStyles[i];
+                bool unlocked = p.IsStyleUnlocked(s.Id);
+                bool equipped = activeStyle == s.Id;
+                if (_styleBtnLabels[i] != null)
+                {
+                    string status = equipped ? "[ACTIVE]" : (unlocked ? "SELECT" : $"{s.UnlockCost}P");
+                    _styleBtnLabels[i].text = $"{s.Name}\n{status}";
+                }
+                if (_styleBtnBgs[i] != null)
+                {
+                    _styleBtnBgs[i].color = equipped
+                        ? s.Accent
+                        : (unlocked ? Palette.UiPanel : Palette.Shadow);
+                }
+            }
+
+            if (_hubStyleInfoText != null)
+            {
+                _hubStyleInfoText.text = $"ACTIVE STYLE: {styleMeta.Name}  --  {styleMeta.PerkLine}";
+                _hubStyleInfoText.color = styleMeta.Accent;
+            }
+
+            // Refresh 5 Outfits
+            for (int i = 0; i < MetaProgressionDatabase.AllOutfits.Length && i < 5; i++)
+            {
+                var o = MetaProgressionDatabase.AllOutfits[i];
+                bool unlocked = p.IsOutfitUnlocked(o.Id);
+                bool equipped = loadout.Outfit == o.Id;
+                if (_outfitBtnLabels[i] != null)
+                {
+                    string status = equipped ? "[ON]" : (unlocked ? "WEAR" : $"{o.UnlockCost}P");
+                    _outfitBtnLabels[i].text = $"{o.Name}\n{status}";
+                }
+                if (_outfitBtnBgs[i] != null)
+                {
+                    _outfitBtnBgs[i].color = equipped
+                        ? Palette.RedHoodPrimary
+                        : (unlocked ? Palette.UiPanel : Palette.Shadow);
+                }
+            }
+
+            // Refresh 5 Hood Colors
+            for (int i = 0; i < MetaProgressionDatabase.AllHoodColors.Length && i < 5; i++)
+            {
+                var h = MetaProgressionDatabase.AllHoodColors[i];
+                bool equipped = loadout.HoodColor == h.Id;
+                if (_hoodBtnLabels[i] != null)
+                {
+                    _hoodBtnLabels[i].text = equipped ? $"{h.Name}\n[ON]" : h.Name;
+                    bool bright = h.Id == HoodColorId.Snow || h.Id == HoodColorId.Sakura || h.Id == HoodColorId.RoyalGold;
+                    _hoodBtnLabels[i].color = bright ? Palette.Shadow : Palette.UiText;
+                }
+                if (_hoodBtnBgs[i] != null)
+                {
+                    _hoodBtnBgs[i].color = h.Color;
+                }
+            }
+
+            // Refresh 4 Accessories
+            for (int i = 0; i < MetaProgressionDatabase.AllAccessories.Length && i < 4; i++)
+            {
+                var a = MetaProgressionDatabase.AllAccessories[i];
+                bool unlocked = p.IsAccessoryUnlocked(a.Id);
+                bool equipped = loadout.Accessory == a.Id;
+                if (_accBtnLabels[i] != null)
+                {
+                    string status = equipped ? "[ON]" : (unlocked ? "WEAR" : $"{a.UnlockCost}P");
+                    _accBtnLabels[i].text = $"{a.Name}\n{status}";
+                }
+                if (_accBtnBgs[i] != null)
+                {
+                    _accBtnBgs[i].color = equipped
+                        ? Palette.RedHoodPrimary
+                        : (unlocked ? Palette.UiPanel : Palette.Shadow);
+                }
+            }
         }
 
         void UpdateHudTimer(GameLoop loop)
@@ -184,7 +393,11 @@ namespace RedHoodSurvivor
         {
             RefreshVisibility(state);
 
-            if (state == RunState.LevelUp)
+            if (state == RunState.Hub)
+            {
+                RefreshHubUI();
+            }
+            else if (state == RunState.LevelUp)
             {
                 PopulateLevelUpCards();
             }
@@ -207,6 +420,7 @@ namespace RedHoodSurvivor
         void RefreshVisibility(RunState state)
         {
             if (_titlePanel != null) _titlePanel.SetActive(state == RunState.Title);
+            if (_hubPanel != null) _hubPanel.SetActive(state == RunState.Hub);
             if (_hudPanel != null) _hudPanel.SetActive(state == RunState.Playing || state == RunState.LevelUp || state == RunState.ChestReward || state == RunState.Paused);
             if (_levelUpPanel != null) _levelUpPanel.SetActive(state == RunState.LevelUp);
             if (_chestPanel != null) _chestPanel.SetActive(state == RunState.ChestReward);
@@ -288,7 +502,6 @@ namespace RedHoodSurvivor
 
         IEnumerator MilestoneSequence(string text, Color accent)
         {
-            // 0 ms: Flash overlay
             if (_flashOverlay != null)
             {
                 StartCoroutine(Ease.Tween(0.14f, t =>
@@ -382,6 +595,8 @@ namespace RedHoodSurvivor
         async void ShowEndScreen(bool won)
         {
             var loop = GameLoop.Instance;
+            int peltsEarned = loop != null ? loop.LastRunPeltsEarned : 0;
+
             if (_endHeadingText != null)
             {
                 _endHeadingText.text = won ? "FOREST CLEARED! ALPHA DEFEATED!" : "FALLEN IN THE FOREST";
@@ -391,19 +606,19 @@ namespace RedHoodSurvivor
             {
                 int m = Mathf.FloorToInt(loop.ElapsedSeconds / 60f);
                 int s = Mathf.FloorToInt(loop.ElapsedSeconds % 60f);
-                _endStatsText.text = $"TIME: {m:00}:{s:00}   |   LEVEL: {loop.Level}\nKILLS: {loop.KillCount}   |   MIKIRI COUNTERS: {loop.MikiriCount}";
+                _endStatsText.text = $"TIME: {m:00}:{s:00}   |   LEVEL: {loop.Level}   |   +{peltsEarned} WOLF PELTS\nKILLS: {loop.KillCount}   |   MIKIRI COUNTERS: {loop.MikiriCount}";
             }
-            if (_endRankText != null) _endRankText.text = "Rank: syncing...";
+            if (_endRankText != null) _endRankText.text = "Saving progress...";
 
             TriggerMilestoneBanner(won ? "VICTORY!" : "DEFEATED", won ? Palette.AccentXP : Palette.AccentDanger);
             if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayMilestone();
 
             if (LiveServicesBootstrap.Instance != null && loop != null)
             {
-                await LiveServicesBootstrap.Instance.RecordRunEndAsync(loop.KillCount, loop.Level, loop.MikiriCount, won);
+                await LiveServicesBootstrap.Instance.RecordRunEndAsync(loop.KillCount, loop.Level, loop.MikiriCount, won, peltsEarned);
                 if (_endRankText != null)
                 {
-                    _endRankText.text = $"{LiveServicesBootstrap.Instance.LastRankText}   |   BEST KILLS: {LiveServicesBootstrap.Instance.Progress.bestKills}";
+                    _endRankText.text = $"{LiveServicesBootstrap.Instance.LastRankText}   |   TOTAL PELTS: {LiveServicesBootstrap.Instance.Progress.wolfPelts}P   |   BEST: {LiveServicesBootstrap.Instance.Progress.bestKills}";
                 }
             }
         }
@@ -436,27 +651,27 @@ namespace RedHoodSurvivor
             var titleSub = CreateStyledText("TitleSub", titleScrim.transform, "BATTLE-TRIBE RED HOOD SURVIVOR", 26f, Palette.AccentXP, TextAlignmentOptions.Center);
             Stretch(titleSub.rectTransform, new Vector2(0.05f, 0.10f), new Vector2(0.95f, 0.38f));
 
-            var promptScrim = CreatePanel("PromptScrim", _titlePanel.transform, new Vector2(0.24f, 0.14f), new Vector2(0.76f, 0.24f), new Color(Palette.UiPanel.r, Palette.UiPanel.g, Palette.UiPanel.b, 0.72f), true);
-            _titlePrompt = CreateStyledText("PromptText", promptScrim.transform, "PRESS ANY KEY OR CLICK TO START", 28f, Palette.UiText, TextAlignmentOptions.Center);
+            var promptScrim = CreatePanel("PromptScrim", _titlePanel.transform, new Vector2(0.22f, 0.14f), new Vector2(0.78f, 0.24f), new Color(Palette.UiPanel.r, Palette.UiPanel.g, Palette.UiPanel.b, 0.72f), true);
+            _titlePrompt = CreateStyledText("PromptText", promptScrim.transform, "PRESS ANY KEY OR CLICK TO ENTER", 26f, Palette.UiText, TextAlignmentOptions.Center);
             _titlePrompt.characterSpacing = 5f;
             Stretch(_titlePrompt.rectTransform, Vector2.zero, Vector2.one);
+
+            // 1b. Granny's House Hub Screen
+            BuildHubPanel();
 
             // 2. Gameplay HUD
             _hudPanel = CreatePanel("HudPanel", transform, Vector2.zero, Vector2.one, new Color(0f, 0f, 0f, 0f), false);
 
-            // Top Goal & Timer pill
             var goalBox = CreatePanel("GoalBox", _hudPanel.transform, new Vector2(0.30f, 0.91f), new Vector2(0.70f, 0.975f), Palette.UiPanel, true);
             _goalTimerText = CreateStyledText("GoalText", goalBox.transform, "SURVIVE 03:00  |  DEFEAT ALPHA WOLF", 24f, Palette.UiText, TextAlignmentOptions.Center);
             Stretch(_goalTimerText.rectTransform, Vector2.zero, Vector2.one);
 
-            // Boss Bar (hidden until MidBoss/Alpha spawns)
             _bossBarGroup = CreatePanel("BossBarGroup", _hudPanel.transform, new Vector2(0.28f, 0.84f), new Vector2(0.72f, 0.90f), Palette.UiPanel, true);
             _bossBarFill = CreateBar("BossBarFill", _bossBarGroup.transform, new Vector2(0.02f, 0.15f), new Vector2(0.98f, 0.48f), Palette.AccentDanger);
             _bossNameText = CreateStyledText("BossName", _bossBarGroup.transform, "BOSS", 20f, Palette.AccentXP, TextAlignmentOptions.Center);
             Stretch(_bossNameText.rectTransform, new Vector2(0.02f, 0.50f), new Vector2(0.98f, 0.96f));
             _bossBarGroup.SetActive(false);
 
-            // Top-Left Status Card (HP, XP, Spirit)
             var leftCard = CreatePanel("StatusCard", _hudPanel.transform, new Vector2(0.02f, 0.80f), new Vector2(0.26f, 0.97f), Palette.UiPanel, true);
             _levelText = CreateStyledText("LevelText", leftCard.transform, "LV 1", 28f, Palette.AccentXP, TextAlignmentOptions.Left);
             Stretch(_levelText.rectTransform, new Vector2(0.06f, 0.72f), new Vector2(0.45f, 0.96f));
@@ -475,7 +690,6 @@ namespace RedHoodSurvivor
             _spiritFill = CreateBar("SpiritFill", leftCard.transform, new Vector2(0.20f, 0.10f), new Vector2(0.94f, 0.25f), Palette.AccentMikiri);
             _spiritFill.fillAmount = 0f;
 
-            // Top-Right Stats & Weapon Build Summary
             var rightCard = CreatePanel("StatsCard", _hudPanel.transform, new Vector2(0.71f, 0.80f), new Vector2(0.98f, 0.97f), Palette.UiPanel, true);
             _statsText = CreateStyledText("StatsText", rightCard.transform, "KILLS 0   |   MIKIRI 0", 22f, Palette.UiText, TextAlignmentOptions.Right);
             Stretch(_statsText.rectTransform, new Vector2(0.06f, 0.56f), new Vector2(0.94f, 0.94f));
@@ -485,7 +699,7 @@ namespace RedHoodSurvivor
             CreateGlyphIcon("IconHood", rightCard.transform, new Vector2(0.77f, 0.14f), new Vector2(0.85f, 0.48f), UiSpriteFactory.HoodGlyph(), Palette.AccentDanger);
             CreateGlyphIcon("IconMikiri", rightCard.transform, new Vector2(0.88f, 0.14f), new Vector2(0.96f, 0.48f), UiSpriteFactory.StarGlyph(), Palette.AccentMikiri);
 
-            // Milestone Banner (top-center, clear of cards)
+            // Milestone Banner
             _bannerText = CreateStyledText("MilestoneBanner", transform, "LEVEL 2!", 56f, Palette.AccentXP, TextAlignmentOptions.Center);
             Stretch(_bannerText.rectTransform, new Vector2(0.15f, 0.78f), new Vector2(0.85f, 0.89f));
             _bannerText.gameObject.SetActive(false);
@@ -543,36 +757,181 @@ namespace RedHoodSurvivor
 
             // 4. Pause Panel (with Music & SFX sliders)
             _pausePanel = CreatePanel("PausePanel", transform, Vector2.zero, Vector2.one, new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.72f), false);
-            var pauseBox = CreatePanel("PauseBox", _pausePanel.transform, new Vector2(0.32f, 0.20f), new Vector2(0.68f, 0.80f), Palette.UiPanel, true);
-            var pauseTitle = CreateStyledText("PauseTitle", pauseBox.transform, "PAUSED", 44f, Palette.AccentXP, TextAlignmentOptions.Center);
-            Stretch(pauseTitle.rectTransform, new Vector2(0.1f, 0.78f), new Vector2(0.9f, 0.94f));
+            var pauseBox = CreatePanel("PauseBox", _pausePanel.transform, new Vector2(0.31f, 0.16f), new Vector2(0.69f, 0.84f), Palette.UiPanel, true);
+            var pauseTitle = CreateStyledText("PauseTitle", pauseBox.transform, "PAUSED", 42f, Palette.AccentXP, TextAlignmentOptions.Center);
+            Stretch(pauseTitle.rectTransform, new Vector2(0.1f, 0.80f), new Vector2(0.9f, 0.95f));
 
-            CreateVolumeSlider(pauseBox.transform, "MUSIC", new Vector2(0.12f, 0.62f), new Vector2(0.88f, 0.72f), 0.65f, v => SynthAudioManager.Instance?.SetMusicVolume(v));
-            CreateVolumeSlider(pauseBox.transform, "SFX", new Vector2(0.12f, 0.48f), new Vector2(0.88f, 0.58f), 0.80f, v => SynthAudioManager.Instance?.SetSfxVolume(v));
+            CreateVolumeSlider(pauseBox.transform, "MUSIC", new Vector2(0.10f, 0.66f), new Vector2(0.90f, 0.75f), 0.65f, v => SynthAudioManager.Instance?.SetMusicVolume(v));
+            CreateVolumeSlider(pauseBox.transform, "SFX", new Vector2(0.10f, 0.54f), new Vector2(0.90f, 0.63f), 0.80f, v => SynthAudioManager.Instance?.SetSfxVolume(v));
 
-            CreateUiButton("ResumeBtn", pauseBox.transform, "RESUME", new Vector2(0.22f, 0.30f), new Vector2(0.78f, 0.42f), Palette.AccentHeal, () => GameLoop.Instance?.TogglePause());
-            CreateUiButton("RestartBtn", pauseBox.transform, "RESTART RUN", new Vector2(0.22f, 0.16f), new Vector2(0.78f, 0.27f), Palette.RedHoodPrimary, () => GameLoop.Instance?.RestartRun());
+            CreateUiButton("ResumeBtn", pauseBox.transform, "RESUME", new Vector2(0.18f, 0.37f), new Vector2(0.82f, 0.48f), Palette.AccentHeal, () => GameLoop.Instance?.TogglePause());
+            CreateUiButton("PauseHubBtn", pauseBox.transform, "GRANNY'S HOUSE", new Vector2(0.18f, 0.22f), new Vector2(0.82f, 0.33f), Palette.AccentChest, () => GameLoop.Instance?.ReturnToHub());
+            CreateUiButton("RestartBtn", pauseBox.transform, "RESTART RUN", new Vector2(0.18f, 0.07f), new Vector2(0.82f, 0.18f), Palette.RedHoodPrimary, () => GameLoop.Instance?.PlayAgainImmediate());
 
             // 5. End Screen (Won / Lost)
             _endPanel = CreatePanel("EndPanel", transform, Vector2.zero, Vector2.one, new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.78f), false);
-            var endBox = CreatePanel("EndBox", _endPanel.transform, new Vector2(0.24f, 0.20f), new Vector2(0.76f, 0.80f), Palette.UiPanel, true);
-            _endHeadingText = CreateStyledText("EndHeading", endBox.transform, "VICTORY!", 46f, Palette.AccentXP, TextAlignmentOptions.Center);
-            Stretch(_endHeadingText.rectTransform, new Vector2(0.06f, 0.68f), new Vector2(0.94f, 0.92f));
+            var endBox = CreatePanel("EndBox", _endPanel.transform, new Vector2(0.22f, 0.18f), new Vector2(0.78f, 0.82f), Palette.UiPanel, true);
+            _endHeadingText = CreateStyledText("EndHeading", endBox.transform, "VICTORY!", 44f, Palette.AccentXP, TextAlignmentOptions.Center);
+            Stretch(_endHeadingText.rectTransform, new Vector2(0.06f, 0.70f), new Vector2(0.94f, 0.93f));
 
-            _endStatsText = CreateStyledText("EndStats", endBox.transform, "STATS", 28f, Palette.UiText, TextAlignmentOptions.Center);
-            Stretch(_endStatsText.rectTransform, new Vector2(0.08f, 0.40f), new Vector2(0.92f, 0.66f));
+            _endStatsText = CreateStyledText("EndStats", endBox.transform, "STATS", 26f, Palette.UiText, TextAlignmentOptions.Center);
+            Stretch(_endStatsText.rectTransform, new Vector2(0.06f, 0.42f), new Vector2(0.94f, 0.68f));
 
-            _endRankText = CreateStyledText("EndRank", endBox.transform, "Rank: unavailable", 22f, Palette.AccentMikiri, TextAlignmentOptions.Center);
-            Stretch(_endRankText.rectTransform, new Vector2(0.08f, 0.28f), new Vector2(0.92f, 0.40f));
+            _endRankText = CreateStyledText("EndRank", endBox.transform, "Saving progress...", 21f, Palette.AccentMikiri, TextAlignmentOptions.Center);
+            Stretch(_endRankText.rectTransform, new Vector2(0.06f, 0.27f), new Vector2(0.94f, 0.40f));
 
-            CreateUiButton("EndRestartBtn", endBox.transform, "PLAY AGAIN", new Vector2(0.28f, 0.08f), new Vector2(0.72f, 0.23f), Palette.RedHoodPrimary, () => GameLoop.Instance?.RestartRun());
+            CreateUiButton("EndHubBtn", endBox.transform, "GRANNY'S HOUSE", new Vector2(0.08f, 0.08f), new Vector2(0.48f, 0.23f), Palette.AccentChest, () => GameLoop.Instance?.ReturnToHub());
+            CreateUiButton("EndRestartBtn", endBox.transform, "PLAY AGAIN", new Vector2(0.52f, 0.08f), new Vector2(0.92f, 0.23f), Palette.RedHoodPrimary, () => GameLoop.Instance?.PlayAgainImmediate());
 
-            // Flash & Fade overlays (topmost)
+            // Flash & Fade overlays
             _flashOverlay = CreatePanel("FlashOverlay", transform, Vector2.zero, Vector2.one, new Color(Palette.AccentXP.r, Palette.AccentXP.g, Palette.AccentXP.b, 0f), false).GetComponent<Image>();
             _flashOverlay.raycastTarget = false;
 
             _fadeOverlay = CreatePanel("FadeOverlay", transform, Vector2.zero, Vector2.one, new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0f), false).GetComponent<Image>();
             _fadeOverlay.raycastTarget = false;
+        }
+
+        void BuildHubPanel()
+        {
+            _hubPanel = CreatePanel("HubPanel", transform, Vector2.zero, Vector2.one, new Color(0f, 0f, 0f, 0f), false);
+
+            // Top-left header + Pelt counter above 3D showcase
+            var leftTop = CreatePanel("HubLeftTop", _hubPanel.transform, new Vector2(0.02f, 0.85f), new Vector2(0.38f, 0.96f), Palette.UiPanel, true);
+            var hubTitle = CreateStyledText("HubTitle", leftTop.transform, "GRANNY'S HOUSE", 28f, Palette.AccentXP, TextAlignmentOptions.Left);
+            Stretch(hubTitle.rectTransform, new Vector2(0.06f, 0.50f), new Vector2(0.94f, 0.94f));
+            _hubPeltsText = CreateStyledText("HubPelts", leftTop.transform, "WOLF PELTS: 0P   |   CLEARS: 0", 20f, Palette.UiText, TextAlignmentOptions.Left);
+            Stretch(_hubPeltsText.rectTransform, new Vector2(0.06f, 0.08f), new Vector2(0.94f, 0.48f));
+
+            // Bottom-left preview controls & loadout summary
+            var leftBot = CreatePanel("HubLeftBot", _hubPanel.transform, new Vector2(0.02f, 0.04f), new Vector2(0.38f, 0.16f), Palette.UiPanel, true);
+            _hubPreviewSummary = CreateStyledText("HubPreviewSummary", leftBot.transform, "APPRENTICE  |  CLASSIC RED  |  CRIMSON", 15f, Palette.UiText, TextAlignmentOptions.Center);
+            Stretch(_hubPreviewSummary.rectTransform, new Vector2(0.04f, 0.52f), new Vector2(0.96f, 0.94f));
+            CreateUiButton("TurnLeftBtn", leftBot.transform, "< TURN", new Vector2(0.05f, 0.08f), new Vector2(0.48f, 0.48f), Palette.UiPanelLight, () => FindAnyObjectByType<RedHoodAnimator>()?.RotateHubPreview(-45f), 18f);
+            CreateUiButton("TurnRightBtn", leftBot.transform, "TURN >", new Vector2(0.52f, 0.08f), new Vector2(0.95f, 0.48f), Palette.UiPanelLight, () => FindAnyObjectByType<RedHoodAnimator>()?.RotateHubPreview(45f), 18f);
+
+            // Right Hub Panel
+            var rightBox = CreatePanel("HubRightPanel", _hubPanel.transform, new Vector2(0.41f, 0.04f), new Vector2(0.98f, 0.96f), Palette.UiPanel, true);
+
+            // Top Tabs
+            _tabTrainingBg = CreateUiButton("TabTrainingBtn", rightBox.transform, "[1] GRANNY'S TRAINING", new Vector2(0.02f, 0.89f), new Vector2(0.49f, 0.97f), Palette.RedHoodPrimary, () => SetHubTab(0), 21f);
+            _tabDressupBg = CreateUiButton("TabDressupBtn", rightBox.transform, "[2] STYLE & DRESS-UP", new Vector2(0.51f, 0.89f), new Vector2(0.98f, 0.97f), Palette.UiPanelLight, () => SetHubTab(1), 21f);
+
+            // Tab 0: Training (2x3 grid)
+            _hubTrainingTab = CreatePanel("HubTrainingTab", rightBox.transform, new Vector2(0.02f, 0.14f), new Vector2(0.98f, 0.87f), new Color(0f, 0f, 0f, 0f), false);
+            for (int i = 0; i < MetaProgressionDatabase.AllTrainings.Length && i < 6; i++)
+            {
+                var t = MetaProgressionDatabase.AllTrainings[i];
+                int col = i % 2;
+                int row = i / 2;
+                float xMin = col == 0 ? 0.01f : 0.51f;
+                float xMax = col == 0 ? 0.49f : 0.99f;
+                float yMax = 0.98f - row * 0.33f;
+                float yMin = yMax - 0.30f;
+
+                var card = CreatePanel($"TrainCard_{i}", _hubTrainingTab.transform, new Vector2(xMin, yMin), new Vector2(xMax, yMax), Palette.UiPanelLight, true);
+                CreatePanel($"TrainAccent_{i}", card.transform, new Vector2(0.06f, 0.88f), new Vector2(0.94f, 0.95f), t.Accent, false);
+
+                var titleTxt = CreateStyledText($"TrainTitle_{i}", card.transform, $"{t.Name}   LV 0/5", 19f, Palette.UiText, TextAlignmentOptions.Left);
+                Stretch(titleTxt.rectTransform, new Vector2(0.06f, 0.62f), new Vector2(0.94f, 0.86f));
+                _trainTitleTexts[i] = titleTxt;
+
+                var descTxt = CreateStyledText($"TrainDesc_{i}", card.transform, t.Description, 16f, Palette.UiTextMuted, TextAlignmentOptions.Left);
+                Stretch(descTxt.rectTransform, new Vector2(0.06f, 0.36f), new Vector2(0.94f, 0.60f));
+
+                TrainingKind kindCopy = t.Kind;
+                _trainBtnBgs[i] = CreateUiButtonWithLabel(
+                    $"TrainBtn_{i}", card.transform, "TRAIN (40P)",
+                    new Vector2(0.08f, 0.06f), new Vector2(0.92f, 0.33f),
+                    Palette.AccentHeal, Palette.UiText, 18f,
+                    () => LiveServicesBootstrap.Instance?.TryPurchaseTraining(kindCopy),
+                    out _trainBtnLabels[i]);
+            }
+
+            // Tab 1: Combat Style + 3D Dress-up
+            _hubDressupTab = CreatePanel("HubDressupTab", rightBox.transform, new Vector2(0.02f, 0.14f), new Vector2(0.98f, 0.87f), new Color(0f, 0f, 0f, 0f), false);
+
+            // Section 1: Combat Style (gameplay performance)
+            var styleSec = CreatePanel("StyleSection", _hubDressupTab.transform, new Vector2(0.0f, 0.66f), new Vector2(1.0f, 0.99f), Palette.UiPanelLight, true);
+            var styleHdr = CreateStyledText("StyleHdr", styleSec.transform, "COMBAT STYLE (GAMEPLAY PERFORMANCE)", 17f, Palette.AccentXP, TextAlignmentOptions.Left);
+            Stretch(styleHdr.rectTransform, new Vector2(0.02f, 0.80f), new Vector2(0.98f, 0.98f));
+
+            for (int i = 0; i < MetaProgressionDatabase.AllStyles.Length && i < 5; i++)
+            {
+                var s = MetaProgressionDatabase.AllStyles[i];
+                StyleId sId = s.Id;
+                float xMin = 0.015f + i * 0.195f;
+                _styleBtnBgs[i] = CreateUiButtonWithLabel(
+                    $"StyleBtn_{i}", styleSec.transform, s.Name,
+                    new Vector2(xMin, 0.28f), new Vector2(xMin + 0.185f, 0.78f),
+                    Palette.UiPanel, Palette.UiText, 14f,
+                    () => LiveServicesBootstrap.Instance?.TrySelectOrUnlockStyle(sId),
+                    out _styleBtnLabels[i]);
+            }
+
+            _hubStyleInfoText = CreateStyledText("StyleInfo", styleSec.transform, "ACTIVE STYLE", 16f, Palette.UiText, TextAlignmentOptions.Left);
+            Stretch(_hubStyleInfoText.rectTransform, new Vector2(0.02f, 0.03f), new Vector2(0.98f, 0.26f));
+
+            // Section 2: Outfits (3D appearance)
+            var outfitSec = CreatePanel("OutfitSection", _hubDressupTab.transform, new Vector2(0.0f, 0.43f), new Vector2(1.0f, 0.64f), Palette.UiPanelLight, true);
+            var outfitHdr = CreateStyledText("OutfitHdr", outfitSec.transform, "OUTFIT (3D APPEARANCE - FREE MIX WITH ANY STYLE)", 16f, Palette.AccentXP, TextAlignmentOptions.Left);
+            Stretch(outfitHdr.rectTransform, new Vector2(0.02f, 0.70f), new Vector2(0.98f, 0.98f));
+
+            for (int i = 0; i < MetaProgressionDatabase.AllOutfits.Length && i < 5; i++)
+            {
+                var o = MetaProgressionDatabase.AllOutfits[i];
+                OutfitId oId = o.Id;
+                float xMin = 0.015f + i * 0.195f;
+                _outfitBtnBgs[i] = CreateUiButtonWithLabel(
+                    $"OutfitBtn_{i}", outfitSec.transform, o.Name,
+                    new Vector2(xMin, 0.06f), new Vector2(xMin + 0.185f, 0.68f),
+                    Palette.UiPanel, Palette.UiText, 14f,
+                    () => LiveServicesBootstrap.Instance?.TrySelectOrUnlockOutfit(oId),
+                    out _outfitBtnLabels[i]);
+            }
+
+            // Section 3: Hood Color
+            var hoodSec = CreatePanel("HoodSection", _hubDressupTab.transform, new Vector2(0.0f, 0.22f), new Vector2(1.0f, 0.41f), Palette.UiPanelLight, true);
+            var hoodHdr = CreateStyledText("HoodHdr", hoodSec.transform, "HOOD COLOR", 16f, Palette.AccentXP, TextAlignmentOptions.Left);
+            Stretch(hoodHdr.rectTransform, new Vector2(0.02f, 0.70f), new Vector2(0.98f, 0.98f));
+
+            for (int i = 0; i < MetaProgressionDatabase.AllHoodColors.Length && i < 5; i++)
+            {
+                var h = MetaProgressionDatabase.AllHoodColors[i];
+                HoodColorId hId = h.Id;
+                float xMin = 0.015f + i * 0.195f;
+                _hoodBtnBgs[i] = CreateUiButtonWithLabel(
+                    $"HoodBtn_{i}", hoodSec.transform, h.Name,
+                    new Vector2(xMin, 0.06f), new Vector2(xMin + 0.185f, 0.68f),
+                    h.Color, Palette.UiText, 14f,
+                    () => LiveServicesBootstrap.Instance?.SelectHoodColor(hId),
+                    out _hoodBtnLabels[i]);
+            }
+
+            // Section 4: Accessory
+            var accSec = CreatePanel("AccSection", _hubDressupTab.transform, new Vector2(0.0f, 0.01f), new Vector2(1.0f, 0.20f), Palette.UiPanelLight, true);
+            var accHdr = CreateStyledText("AccHdr", accSec.transform, "ACCESSORY", 16f, Palette.AccentXP, TextAlignmentOptions.Left);
+            Stretch(accHdr.rectTransform, new Vector2(0.02f, 0.70f), new Vector2(0.98f, 0.98f));
+
+            for (int i = 0; i < MetaProgressionDatabase.AllAccessories.Length && i < 4; i++)
+            {
+                var a = MetaProgressionDatabase.AllAccessories[i];
+                AccessoryId aId = a.Id;
+                float xMin = 0.015f + i * 0.245f;
+                _accBtnBgs[i] = CreateUiButtonWithLabel(
+                    $"AccBtn_{i}", accSec.transform, a.Name,
+                    new Vector2(xMin, 0.06f), new Vector2(xMin + 0.232f, 0.68f),
+                    Palette.UiPanel, Palette.UiText, 15f,
+                    () => LiveServicesBootstrap.Instance?.TrySelectOrUnlockAccessory(aId),
+                    out _accBtnLabels[i]);
+            }
+
+            // Bottom Depart Button
+            CreateUiButton("DepartBtn", rightBox.transform, "DEPART TO FOREST! (SPACE)", new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.12f), Palette.RedHoodPrimary, () =>
+            {
+                if (!_isTransitioning) StartCoroutine(TransitionAndStartRun());
+            }, 28f);
+
+            SetHubTab(0);
         }
 
         GameObject CreatePanel(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Color color, bool rounded)
@@ -612,7 +971,7 @@ namespace RedHoodSurvivor
             tmp.text = text;
             tmp.fontSize = fontSize;
             tmp.fontStyle = FontStyles.Bold;
-            tmp.characterSpacing = 3f;
+            tmp.characterSpacing = 2.5f;
             tmp.color = color;
             tmp.alignment = align;
             tmp.outlineWidth = 0.18f;
@@ -631,17 +990,24 @@ namespace RedHoodSurvivor
             img.color = tint;
         }
 
-        void CreateUiButton(string name, Transform parent, string label, Vector2 anchorMin, Vector2 anchorMax, Color bgColor, System.Action onClick)
+        Image CreateUiButton(string name, Transform parent, string label, Vector2 anchorMin, Vector2 anchorMax, Color bgColor, System.Action onClick, float fontSize = 26f)
+        {
+            return CreateUiButtonWithLabel(name, parent, label, anchorMin, anchorMax, bgColor, Palette.UiText, fontSize, onClick, out _);
+        }
+
+        Image CreateUiButtonWithLabel(string name, Transform parent, string label, Vector2 anchorMin, Vector2 anchorMax, Color bgColor, Color textColor, float fontSize, System.Action onClick, out TextMeshProUGUI labelOut)
         {
             var panel = CreatePanel(name, parent, anchorMin, anchorMax, bgColor, true);
+            var img = panel.GetComponent<Image>();
             var btn = panel.AddComponent<Button>();
             btn.onClick.AddListener(() =>
             {
                 if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayUiClick();
                 onClick?.Invoke();
             });
-            var tmp = CreateStyledText(name + "_Label", panel.transform, label, 26f, Palette.UiText, TextAlignmentOptions.Center);
-            Stretch(tmp.rectTransform, Vector2.zero, Vector2.one);
+            labelOut = CreateStyledText(name + "_Label", panel.transform, label, fontSize, textColor, TextAlignmentOptions.Center);
+            Stretch(labelOut.rectTransform, new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.96f));
+            return img;
         }
 
         void CreateVolumeSlider(Transform parent, string labelText, Vector2 anchorMin, Vector2 anchorMax, float initial, System.Action<float> onChanged)

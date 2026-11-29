@@ -23,6 +23,20 @@ namespace RedHoodSurvivor
         public static readonly Color RedHoodSkin = Hex("#FCE1CE");
         public static readonly Color RedHoodBasket = Hex("#B9834F");
 
+        // Dress-Up Cosmetics
+        public static readonly Color HoodCrimson = RedHoodPrimary;
+        public static readonly Color HoodMidnight = Hex("#2D3A5C");
+        public static readonly Color HoodSakura = Hex("#F284A5");
+        public static readonly Color HoodSnow = Hex("#ECEFF4");
+        public static readonly Color HoodRoyalGold = Hex("#E5A93C");
+        public static readonly Color OutfitGiWhite = Hex("#F3EFE6");
+        public static readonly Color OutfitBlackBelt = Hex("#23222E");
+        public static readonly Color OutfitShadowIndigo = Hex("#2B2D45");
+        public static readonly Color OutfitShadowTrim = Hex("#8C6BFF");
+        public static readonly Color OutfitMaidNavy = Hex("#2A2C46");
+        public static readonly Color OutfitMaidLace = Hex("#FFF7EE");
+        public static readonly Color OutfitGoldTrim = Hex("#F6C445");
+
         // Enemies: Wolves
         public static readonly Color WolfPrimary = Hex("#5B6478");
         public static readonly Color WolfSecondary = Hex("#8D99AE");

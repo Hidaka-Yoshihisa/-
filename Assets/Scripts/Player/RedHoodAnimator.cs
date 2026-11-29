@@ -32,6 +32,8 @@ namespace RedHoodSurvivor
         private float _popDuration = 0.15f;
         private float _popPeak = 1.25f;
         private float _baseBodyY;
+        private float _hubPreviewYaw = 18f;
+        private CosmeticLoadout _activeLoadout = CosmeticLoadout.Default;
 
         public void BindRig(RedHoodRig rig)
         {
@@ -42,14 +44,66 @@ namespace RedHoodSurvivor
             }
         }
 
+        public void RotateHubPreview(float deltaDegrees)
+        {
+            _hubPreviewYaw += deltaDegrees;
+        }
+
+        public void RebuildVisual(CosmeticLoadout loadout)
+        {
+            _activeLoadout = loadout;
+            ClearVisualChildren();
+            BindRig(RedHoodBuilder.BuildVisual(transform, loadout));
+            TriggerPop(1.16f, 0.14f);
+        }
+
+        void ClearVisualChildren()
+        {
+            for (int i = transform.childCount - 1; i >= 0; i--)
+            {
+                var child = transform.GetChild(i).gameObject;
+                if (child.name == "RigVisualRoot" || child.name == "VisualBody" || child.name == "AuraRing")
+                {
+                    Destroy(child);
+                }
+            }
+        }
+
         void Awake()
         {
             _controller = GetComponent<RedHoodController>();
-            for (int i = transform.childCount - 1; i >= 0; i--)
+            ClearVisualChildren();
+            _activeLoadout = LiveServicesBootstrap.Instance != null
+                ? LiveServicesBootstrap.Instance.Progress.GetLoadout()
+                : CosmeticLoadout.Default;
+            BindRig(RedHoodBuilder.BuildVisual(transform, _activeLoadout));
+        }
+
+        void Start()
+        {
+            if (LiveServicesBootstrap.Instance != null)
             {
-                Destroy(transform.GetChild(i).gameObject);
+                LiveServicesBootstrap.Instance.ProgressChanged += OnProgressChanged;
+                OnProgressChanged();
             }
-            BindRig(RedHoodBuilder.BuildVisual(transform));
+        }
+
+        void OnDestroy()
+        {
+            if (LiveServicesBootstrap.Instance != null)
+            {
+                LiveServicesBootstrap.Instance.ProgressChanged -= OnProgressChanged;
+            }
+        }
+
+        void OnProgressChanged()
+        {
+            if (LiveServicesBootstrap.Instance == null) return;
+            CosmeticLoadout next = LiveServicesBootstrap.Instance.Progress.GetLoadout();
+            if (!next.Equals(_activeLoadout))
+            {
+                RebuildVisual(next);
+            }
         }
 
         public void TriggerPop(float peakScale = 1.25f, float duration = 0.15f)
@@ -63,10 +117,18 @@ namespace RedHoodSurvivor
         {
             if (_rig == null || _rig.VisualBody == null) return;
 
-            float dt = Time.deltaTime;
+            bool isHub = GameLoop.Instance != null && GameLoop.Instance.State == RunState.Hub;
+            float dt = isHub ? Time.unscaledDeltaTime : Time.deltaTime;
+
+            if (_rig.RigRoot != null)
+            {
+                Quaternion targetRigRot = isHub ? Quaternion.Euler(0f, 180f + _hubPreviewYaw, 0f) : Quaternion.identity;
+                _rig.RigRoot.localRotation = Quaternion.Slerp(_rig.RigRoot.localRotation, targetRigRot, 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime));
+            }
+
             Vector3 vel = _controller != null ? _controller.Velocity : Vector3.zero;
             float maxSpd = _controller != null ? Mathf.Max(0.1f, _controller.BaseMoveSpeed) : 7.4f;
-            float speedN = Mathf.Clamp01(vel.magnitude / maxSpd);
+            float speedN = isHub ? 0f : Mathf.Clamp01(vel.magnitude / maxSpd);
 
             // Smooth blend-out over ~0.3 s when stopping so pose settles into idle breathe
             float targetBlend = speedN > 0.05f ? speedN : 0f;

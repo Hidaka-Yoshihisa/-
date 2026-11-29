@@ -55,8 +55,13 @@ namespace RedHoodSurvivor
         public float BossHpRatio { get; private set; }
         public string ActiveBossName { get; private set; } = "";
         public ChestRewardResult LastChestReward { get; private set; }
+        public int LastRunPeltsEarned { get; private set; }
+        public MetaBonuses ActiveMetaBonuses { get; private set; } = MetaBonuses.Default;
 
         public float HitStopRemaining { get; private set; }
+
+        private static bool _openHubOnLoad;
+        private static bool _startPlayingOnLoad;
 
         public event Action<RunState> StateChanged;
         public event Action<int> LevelUpTriggered;
@@ -79,6 +84,21 @@ namespace RedHoodSurvivor
             Instance = this;
             ResetCounters();
             Time.timeScale = 1f;
+        }
+
+        void Start()
+        {
+            if (_startPlayingOnLoad)
+            {
+                _startPlayingOnLoad = false;
+                _openHubOnLoad = false;
+                StartRun();
+            }
+            else if (_openHubOnLoad)
+            {
+                _openHubOnLoad = false;
+                OpenHub();
+            }
         }
 
         void OnDestroy()
@@ -147,10 +167,35 @@ namespace RedHoodSurvivor
             Time.timeScale = 0.05f;
         }
 
-        public void StartRun()
+        public void OpenHub()
         {
             if (State != RunState.Title) return;
+            SetState(RunState.Hub);
+        }
+
+        public void StartRun()
+        {
+            if (State != RunState.Title && State != RunState.Hub) return;
+
+            ActiveMetaBonuses = LiveServicesBootstrap.Instance != null
+                ? MetaProgressionDatabase.ComputeBonuses(LiveServicesBootstrap.Instance.Progress)
+                : MetaBonuses.Default;
+
             ResetCounters();
+            SpiritGauge = Mathf.Clamp(ActiveMetaBonuses.StartingSpirit, 0f, 95f);
+
+            var player = FindAnyObjectByType<RedHoodController>();
+            if (player != null)
+            {
+                player.ApplyMetaBonuses(ActiveMetaBonuses);
+                player.transform.rotation = Quaternion.identity;
+            }
+            var combat = FindAnyObjectByType<AutoAttackController>();
+            if (combat != null)
+            {
+                combat.ApplyMetaLoadout(ActiveMetaBonuses);
+            }
+
             SetState(RunState.Playing);
             XpChanged?.Invoke(CurrentXp, NextLevelXp);
             StatsChanged?.Invoke(KillCount, MikiriCount);
@@ -172,7 +217,7 @@ namespace RedHoodSurvivor
         public void AddXp(float amount)
         {
             if (State != RunState.Playing) return;
-            CurrentXp += amount;
+            CurrentXp += amount * ActiveMetaBonuses.XpGainMult;
             while (CurrentXp >= NextLevelXp)
             {
                 CurrentXp -= NextLevelXp;
@@ -351,6 +396,7 @@ namespace RedHoodSurvivor
         {
             if (State == RunState.Playing || State == RunState.LevelUp || State == RunState.ChestReward || State == RunState.Paused)
             {
+                LastRunPeltsEarned = MetaProgressionDatabase.CalculateRunPelts(KillCount, MikiriCount, Level, true, ActiveMetaBonuses.PeltGainMult);
                 SetState(RunState.Won);
             }
         }
@@ -359,14 +405,30 @@ namespace RedHoodSurvivor
         {
             if (State == RunState.Playing || State == RunState.LevelUp || State == RunState.ChestReward || State == RunState.Paused)
             {
+                LastRunPeltsEarned = MetaProgressionDatabase.CalculateRunPelts(KillCount, MikiriCount, Level, false, ActiveMetaBonuses.PeltGainMult);
                 SetState(RunState.Lost);
             }
         }
 
-        public void RestartRun()
+        public void ReturnToHub()
         {
+            _openHubOnLoad = true;
+            _startPlayingOnLoad = false;
             Time.timeScale = 1f;
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        public void PlayAgainImmediate()
+        {
+            _openHubOnLoad = false;
+            _startPlayingOnLoad = true;
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        public void RestartRun()
+        {
+            PlayAgainImmediate();
         }
 
         void SetState(RunState next)

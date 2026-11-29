@@ -33,16 +33,19 @@ namespace RedHoodSurvivor
         public int ArmorLevel => GetLevel(UpgradeKind.PassiveArmor);
         public int MagnetLevel => GetLevel(UpgradeKind.PassiveMagnet);
 
-        public float DamageMultiplier => 1f + MightLevel * 0.20f;
+        public float DamageMultiplier => (1f + MightLevel * 0.20f) * _meta.DamageMult;
         public float MoveSpeedMultiplier => 1f + AgilityLevel * 0.12f;
-        public float GrazeRadiusBonus => 1f + MikiriLevel * 0.20f;
-        public float MikiriDamageMultiplier => 1f + MikiriLevel * 0.35f;
-        public float SpiritGainMultiplier => 1f + SpiritLevel * 0.25f;
-        public float AwakeningBonusSeconds => SpiritLevel * 2.0f;
-        public float CooldownMultiplier => Mathf.Max(0.45f, 1f - HasteLevel * 0.10f);
-        public float AreaMultiplier => 1f + AreaLevel * 0.16f;
+        public float GrazeRadiusBonus => (1f + MikiriLevel * 0.20f) * _meta.GrazeBandMult;
+        public float MikiriDamageMultiplier => (1f + MikiriLevel * 0.35f) * _meta.MikiriDamageMult;
+        public float SpiritGainMultiplier => (1f + SpiritLevel * 0.25f) * _meta.SpiritGainMult;
+        public float AwakeningBonusSeconds => SpiritLevel * 2.0f + _meta.AwakeningBonusSec;
+        public float CooldownMultiplier => Mathf.Max(0.40f, (1f - HasteLevel * 0.10f) * _meta.CooldownMult);
+        public float AreaMultiplier => (1f + AreaLevel * 0.16f) * _meta.AreaMult;
         public float ArmorDamageScale => Mathf.Max(0.55f, 1f - ArmorLevel * 0.08f);
-        public float MagnetMultiplier => 1f + MagnetLevel * 0.28f;
+        public float MagnetMultiplier => (1f + MagnetLevel * 0.28f) * _meta.MagnetMult;
+        public float KnockbackMultiplier => _meta.KnockbackMult;
+
+        private MetaBonuses _meta = MetaBonuses.Default;
 
         private float _punchTimer;
         private float _spinKickTimer = 0.4f;
@@ -226,6 +229,23 @@ namespace RedHoodSurvivor
             return false;
         }
 
+        public void ApplyMetaLoadout(MetaBonuses bonuses)
+        {
+            _meta = bonuses;
+            _levels.Clear();
+            _evolved.Clear();
+            _levels[bonuses.StartWeaponA] = 1;
+            _levels[bonuses.StartWeaponB] = 1;
+            _punchTimer = 0f;
+            _spinKickTimer = 0.2f;
+            _kiWaveTimer = 0.35f;
+            _auraTickTimer = 0.15f;
+            _baguetteTimer = 0.45f;
+            _wineTimer = 0.6f;
+            _basketTimer = 0.5f;
+            _hoodTimer = 0.3f;
+        }
+
         public void ApplyUpgrade(UpgradeKind kind)
         {
             var meta = WeaponDatabase.Get(kind);
@@ -384,7 +404,7 @@ namespace RedHoodSurvivor
 
             float range = (evo ? 6.2f : 4.2f + (PunchLevel - 1) * 0.45f) * AreaMultiplier;
             float dmg = (evo ? 32f : 15f + (PunchLevel - 1) * 6f) * DamageMultiplier * (awakened ? 1.35f : 1f);
-            float kb = (evo ? 13f : 7.5f + PunchLevel * 0.8f) * (awakened ? 2f : 1f);
+            float kb = (evo ? 13f : 7.5f + PunchLevel * 0.8f) * KnockbackMultiplier * (awakened ? 2f : 1f);
 
             int punches = evo ? 5 : (awakened ? 3 : 2);
             Material mat = evo ? _meteorMat : _punchMat;
@@ -435,7 +455,7 @@ namespace RedHoodSurvivor
             Vector3 origin = transform.position;
             float radius = (evo ? 5.2f : 3.1f + (SpinKickLevel - 1) * 0.38f) * AreaMultiplier * (awakened ? 1.2f : 1f);
             float dmg = (evo ? 26f : 19f + (SpinKickLevel - 1) * 6f) * DamageMultiplier;
-            float kb = (evo ? 14f : 10f) * (awakened ? 2f : 1f);
+            float kb = (evo ? 14f : 10f) * KnockbackMultiplier * (awakened ? 2f : 1f);
 
             SpawnRingFx(origin + Vector3.up * 0.45f, radius * 2f, evo ? _tempestMat : _windMat, evo ? 0.28f : 0.22f);
             DamageInRadius(origin, radius, dmg, kb);
@@ -479,7 +499,7 @@ namespace RedHoodSurvivor
             Vector3 origin = transform.position;
             float radius = (evo ? 6.8f : 4.6f + (BaguetteLevel - 1) * 0.55f) * AreaMultiplier * (awakened ? 1.25f : 1f);
             float dmg = (evo ? 78f : 34f + (BaguetteLevel - 1) * 11f) * DamageMultiplier;
-            float kb = (evo ? 20f : 14f) * (awakened ? 2f : 1f);
+            float kb = (evo ? 20f : 14f) * KnockbackMultiplier * (awakened ? 2f : 1f);
 
             Vector3 aim = _player != null ? _player.FacingDirection : Vector3.forward;
             Material mat = evo ? _excalMat : _breadMat;
@@ -542,7 +562,7 @@ namespace RedHoodSurvivor
             Vector3 origin = transform.position;
             float radius = (evo ? 5.6f : 3.4f + (HoodLevel - 1) * 0.45f) * AreaMultiplier * (awakened ? 1.25f : 1f);
             float dmg = (evo ? 44f : 18f + (HoodLevel - 1) * 7f) * DamageMultiplier;
-            float kb = (evo ? 14f : 9f) * (awakened ? 2f : 1f);
+            float kb = (evo ? 14f : 9f) * KnockbackMultiplier * (awakened ? 2f : 1f);
 
             SpawnRingFx(origin + Vector3.up * 0.55f, radius * 2f, evo ? _danceMat : _hoodMat, 0.22f);
             if (evo)

@@ -31,12 +31,14 @@ namespace RedHoodSurvivor
         public event System.Action<int> PickupCollected;
 
         private float _iframeTimer;
+        private float _baseMaxHp;
         private RedHoodAnimator _animator;
         private AutoAttackController _combat;
         private int _pickupCount;
 
         void Awake()
         {
+            _baseMaxHp = MaxHp;
             CurrentHp = MaxHp;
             var rb = GetComponent<Rigidbody>();
             rb.isKinematic = true;
@@ -49,6 +51,14 @@ namespace RedHoodSurvivor
 
             _animator = GetComponent<RedHoodAnimator>();
             _combat = GetComponent<AutoAttackController>();
+        }
+
+        public void ApplyMetaBonuses(MetaBonuses bonuses)
+        {
+            MaxHp = _baseMaxHp + bonuses.MaxHpBonus;
+            CurrentHp = MaxHp;
+            MoveSpeedMultiplier = bonuses.MoveSpeedMult;
+            HpChanged?.Invoke(CurrentHp, MaxHp);
         }
 
         void Start()
@@ -71,6 +81,10 @@ namespace RedHoodSurvivor
             if (GameLoop.Instance.State != RunState.Playing)
             {
                 Velocity = Vector3.zero;
+                if (GameLoop.Instance.State == RunState.Hub)
+                {
+                    transform.rotation = Quaternion.identity;
+                }
                 return;
             }
 
