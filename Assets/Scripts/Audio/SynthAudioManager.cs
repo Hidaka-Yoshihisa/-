@@ -25,6 +25,8 @@ namespace RedHoodSurvivor
         private AudioClip _hitPlayerClip;
         private AudioClip _milestoneClip;
         private AudioClip _awakeningClip;
+        private AudioClip _evolutionClip;
+        private AudioClip _explosionClip;
         private AudioClip _uiClickClip;
         private AudioClip _ambientClip;
 
@@ -86,7 +88,7 @@ namespace RedHoodSurvivor
 
         void ApplyVolumes()
         {
-            bool paused = GameLoop.Instance != null && (GameLoop.Instance.State == RunState.Paused || GameLoop.Instance.State == RunState.LevelUp);
+            bool paused = GameLoop.Instance != null && (GameLoop.Instance.State == RunState.Paused || GameLoop.Instance.State == RunState.LevelUp || GameLoop.Instance.State == RunState.ChestReward);
             float duck = paused ? 0.5f : 1f; // -6 dB ducking
             if (_ambientSource != null) _ambientSource.volume = MusicVol * 0.45f * duck;
             if (_sfxSource != null) _sfxSource.volume = SFXVol;
@@ -142,6 +144,20 @@ namespace RedHoodSurvivor
             _milestoneSource.PlayOneShot(_awakeningClip, 0.85f);
         }
 
+        public void PlayEvolutionFanfare()
+        {
+            if (_milestoneSource == null || _evolutionClip == null) return;
+            _milestoneSource.pitch = 1f;
+            _milestoneSource.PlayOneShot(_evolutionClip, 0.90f);
+        }
+
+        public void PlayExplosion()
+        {
+            if (_sfxSource == null || _explosionClip == null) return;
+            _sfxSource.pitch = Random.Range(0.88f, 1.12f);
+            _sfxSource.PlayOneShot(_explosionClip, 0.52f);
+        }
+
         public void PlayUiClick()
         {
             if (_sfxSource == null || _uiClickClip == null) return;
@@ -158,6 +174,8 @@ namespace RedHoodSurvivor
             _hitPlayerClip = BuildSweepClip("PlayerHit", 0.14f, 240f, 95f, 0.45f);
             _milestoneClip = BuildTriadClip("MilestoneSting", new[] { 523.25f, 659.25f, 783.99f }, 0.12f, 0.36f);
             _awakeningClip = BuildTriadClip("AwakeningSting", new[] { 440f, 554.37f, 659.25f, 880f }, 0.11f, 0.40f);
+            _evolutionClip = BuildTriadClip("EvolutionFanfare", new[] { 523.25f, 659.25f, 783.99f, 1046.5f, 1318.5f }, 0.11f, 0.42f);
+            _explosionClip = BuildPunchClip("BlastImpact", 0.16f);
             _uiClickClip = BuildFilteredNoiseClip("UiClick", 0.025f, 0.55f, 0.28f);
             _ambientClip = BuildForestWindBed("ForestAmbient", 5.0f);
         }

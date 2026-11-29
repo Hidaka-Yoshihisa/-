@@ -5,24 +5,25 @@ using UnityEngine.SceneManagement;
 
 namespace RedHoodSurvivor
 {
-    public enum UpgradeKind
-    {
-        WeaponPunch,
-        WeaponHoodSweep,
-        WeaponBaguette,
-        PassiveMight,
-        PassiveAgility,
-        PassiveMikiri,
-        PassiveSpirit
-    }
-
     public sealed class UpgradeOption
     {
         public UpgradeKind Kind;
         public string Title;
         public string Subtitle;
+        public string SynergyHint;
+        public bool IsSynergyMatch;
         public Color Accent;
         public int NextLevel;
+    }
+
+    public sealed class ChestRewardResult
+    {
+        public bool IsEvolution;
+        public string Heading;
+        public string Title;
+        public string RecipeLine;
+        public string Description;
+        public Color Accent;
     }
 
     /// <summary>
@@ -35,7 +36,7 @@ namespace RedHoodSurvivor
 
         [Header("Run Targets (Live-Tunable)")]
         public float TargetRunSeconds = 180f;
-        public float MidBossSpawnSeconds = 75f;
+        public float MidBossSpawnSeconds = 45f;
         public float XpBaseRequirement = 24f;
         public float XpGrowthPerLevel = 12f;
 
@@ -53,11 +54,13 @@ namespace RedHoodSurvivor
         public bool BossSpawned { get; private set; }
         public float BossHpRatio { get; private set; }
         public string ActiveBossName { get; private set; } = "";
+        public ChestRewardResult LastChestReward { get; private set; }
 
         public float HitStopRemaining { get; private set; }
 
         public event Action<RunState> StateChanged;
         public event Action<int> LevelUpTriggered;
+        public event Action<ChestRewardResult> ChestOpened;
         public event Action<float, float> XpChanged;
         public event Action<int, int> StatsChanged;
         public event Action<float, bool> SpiritChanged;
@@ -101,6 +104,7 @@ namespace RedHoodSurvivor
             BossSpawned = false;
             BossHpRatio = 0f;
             ActiveBossName = "";
+            LastChestReward = null;
             HitStopRemaining = 0f;
         }
 
@@ -175,9 +179,19 @@ namespace RedHoodSurvivor
                 Level++;
                 NextLevelXp = XpBaseRequirement + (Level - 1) * XpGrowthPerLevel;
                 BuildUpgradeChoices();
-                SetState(RunState.LevelUp);
-                LevelUpTriggered?.Invoke(Level);
-                break;
+                if (_currentChoices.Count > 0)
+                {
+                    SetState(RunState.LevelUp);
+                    LevelUpTriggered?.Invoke(Level);
+                    break;
+                }
+                else
+                {
+                    // All equipped slots maxed: bonus heal & spirit
+                    var player = FindAnyObjectByType<RedHoodController>();
+                    if (player != null) player.Heal(15f);
+                    AddSpirit(20f);
+                }
             }
             XpChanged?.Invoke(CurrentXp, NextLevelXp);
         }
@@ -207,6 +221,90 @@ namespace RedHoodSurvivor
             }
 
             SetState(RunState.Playing);
+        }
+
+        public void OpenGrannyChest()
+        {
+            if (State != RunState.Playing) return;
+
+            var combat = FindAnyObjectByType<AutoAttackController>();
+            var player = FindAnyObjectByType<RedHoodController>();
+
+            if (combat != null && combat.TryEvolveWeapon(out UpgradeKind evolvedWeapon))
+            {
+                var meta = WeaponDatabase.Get(evolvedWeapon);
+                var partner = WeaponDatabase.Get(meta.SynergyPartner);
+                LastChestReward = new ChestRewardResult
+                {
+                    IsEvolution = true,
+                    Heading = "WEAPON EVOLUTION!",
+                    Title = meta.EvolvedName,
+                    RecipeLine = $"{meta.Name} (LV {WeaponDatabase.MaxWeaponLevel})  +  {partner.Name}",
+                    Description = meta.EvolvedDesc,
+                    Accent = Palette.AccentEvoGold
+                };
+                if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayEvolutionFanfare();
+            }
+            else
+            {
+                UpgradeKind? bonus = FindBonusChestUpgrade(combat);
+                if (bonus.HasValue && combat != null)
+                {
+                    combat.ApplyUpgrade(bonus.Value);
+                    var meta = WeaponDatabase.Get(bonus.Value);
+                    int lv = combat.GetLevel(bonus.Value);
+                    LastChestReward = new ChestRewardResult
+                    {
+                        IsEvolution = false,
+                        Heading = "GRANNY'S TREASURE!",
+                        Title = $"{meta.Name} (LV {lv})",
+                        RecipeLine = "BONUS UPGRADE  +  +30 HP & +30% KI",
+                        Description = meta.Description,
+                        Accent = Palette.AccentChest
+                    };
+                }
+                else
+                {
+                    LastChestReward = new ChestRewardResult
+                    {
+                        IsEvolution = false,
+                        Heading = "GRANNY'S TREASURE!",
+                        Title = "BATTLE-TRIBE FEAST",
+                        RecipeLine = "ALL GEAR MAXED  +  FULL HEAL & AWAKENING BOOST",
+                        Description = "Granny's secret meal restores 50 HP and surges Battle Spirit!",
+                        Accent = Palette.AccentHeal
+                    };
+                }
+
+                if (player != null) player.Heal(30f);
+                AddSpirit(30f);
+                if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayMilestone();
+            }
+
+            SetState(RunState.ChestReward);
+            ChestOpened?.Invoke(LastChestReward);
+        }
+
+        public void CloseChestReward()
+        {
+            if (State != RunState.ChestReward) return;
+            SetState(RunState.Playing);
+        }
+
+        UpgradeKind? FindBonusChestUpgrade(AutoAttackController combat)
+        {
+            if (combat == null) return null;
+            foreach (var w in WeaponDatabase.AllWeapons)
+            {
+                int lv = combat.GetLevel(w);
+                if (lv > 0 && lv < WeaponDatabase.MaxWeaponLevel) return w;
+            }
+            foreach (var p in WeaponDatabase.AllPassives)
+            {
+                int lv = combat.GetLevel(p);
+                if (lv > 0 && lv < WeaponDatabase.MaxPassiveLevel) return p;
+            }
+            return null;
         }
 
         public void RegisterKill(float spiritGain = 4f)
@@ -251,7 +349,7 @@ namespace RedHoodSurvivor
 
         public void Win()
         {
-            if (State == RunState.Playing || State == RunState.LevelUp || State == RunState.Paused)
+            if (State == RunState.Playing || State == RunState.LevelUp || State == RunState.ChestReward || State == RunState.Paused)
             {
                 SetState(RunState.Won);
             }
@@ -259,7 +357,7 @@ namespace RedHoodSurvivor
 
         public void Lose()
         {
-            if (State == RunState.Playing || State == RunState.LevelUp || State == RunState.Paused)
+            if (State == RunState.Playing || State == RunState.LevelUp || State == RunState.ChestReward || State == RunState.Paused)
             {
                 SetState(RunState.Lost);
             }
@@ -281,7 +379,7 @@ namespace RedHoodSurvivor
 
         void ApplyTimeScale()
         {
-            if (State == RunState.Paused || State == RunState.LevelUp || State == RunState.Won || State == RunState.Lost)
+            if (State == RunState.Paused || State == RunState.LevelUp || State == RunState.ChestReward || State == RunState.Won || State == RunState.Lost)
             {
                 Time.timeScale = 0f;
             }
@@ -299,68 +397,41 @@ namespace RedHoodSurvivor
         {
             _currentChoices.Clear();
             var combat = FindAnyObjectByType<AutoAttackController>();
+            int ownedWeapons = combat != null ? combat.GetOwnedWeaponCount() : 2;
+            int ownedPassives = combat != null ? combat.GetOwnedPassiveCount() : 0;
 
-            var pool = new List<UpgradeOption>
+            var pool = new List<UpgradeOption>();
+            foreach (var meta in WeaponDatabase.AllMetas())
             {
-                new UpgradeOption
+                int lv = combat != null ? combat.GetLevel(meta.Kind) : 0;
+                int max = meta.IsWeapon ? WeaponDatabase.MaxWeaponLevel : WeaponDatabase.MaxPassiveLevel;
+                if (lv >= max) continue;
+                if (lv == 0)
                 {
-                    Kind = UpgradeKind.WeaponPunch,
-                    Title = "HUNDRED FISTS",
-                    Subtitle = combat != null && combat.PunchLevel > 0 ? "Punch speed & impact UP" : "Unlock rapid punch rush",
-                    Accent = Palette.RedHoodPrimary,
-                    NextLevel = (combat != null ? combat.PunchLevel : 0) + 1
-                },
-                new UpgradeOption
-                {
-                    Kind = UpgradeKind.WeaponHoodSweep,
-                    Title = "CRIMSON HOOD WHIP",
-                    Subtitle = combat != null && combat.HoodLevel > 0 ? "Wider arc & knockback UP" : "Unlock 360 hood sweep",
-                    Accent = Palette.AccentDanger,
-                    NextLevel = (combat != null ? combat.HoodLevel : 0) + 1
-                },
-                new UpgradeOption
-                {
-                    Kind = UpgradeKind.WeaponBaguette,
-                    Title = "IRON BAGUETTE",
-                    Subtitle = combat != null && combat.BaguetteLevel > 0 ? "Heavier cleave & force UP" : "Unlock giant bread slash",
-                    Accent = Palette.AccentBread,
-                    NextLevel = (combat != null ? combat.BaguetteLevel : 0) + 1
-                },
-                new UpgradeOption
-                {
-                    Kind = UpgradeKind.PassiveMight,
-                    Title = "WARRIOR MIGHT",
-                    Subtitle = "All attack damage +20%",
-                    Accent = Palette.AccentAura,
-                    NextLevel = (combat != null ? combat.MightLevel : 0) + 1
-                },
-                new UpgradeOption
-                {
-                    Kind = UpgradeKind.PassiveAgility,
-                    Title = "FOREST SPRINT",
-                    Subtitle = "Move speed +12%",
-                    Accent = Palette.AccentHeal,
-                    NextLevel = (combat != null ? combat.AgilityLevel : 0) + 1
-                },
-                new UpgradeOption
-                {
-                    Kind = UpgradeKind.PassiveMikiri,
-                    Title = "MIKIRI INSTINCT",
-                    Subtitle = "Graze radius +20% & counter DMG +35%",
-                    Accent = Palette.AccentMikiri,
-                    NextLevel = (combat != null ? combat.MikiriLevel : 0) + 1
-                },
-                new UpgradeOption
-                {
-                    Kind = UpgradeKind.PassiveSpirit,
-                    Title = "BATTLE SPIRIT",
-                    Subtitle = "Spirit gain +25% & Awakening +2s",
-                    Accent = Palette.AccentXP,
-                    NextLevel = (combat != null ? combat.SpiritLevel : 0) + 1
+                    if (meta.IsWeapon && ownedWeapons >= WeaponDatabase.MaxWeaponSlots) continue;
+                    if (!meta.IsWeapon && ownedPassives >= WeaponDatabase.MaxPassiveSlots) continue;
                 }
-            };
 
-            // Shuffle and take 3
+                var partner = WeaponDatabase.Get(meta.SynergyPartner);
+                bool hasPartner = combat != null && combat.GetLevel(meta.SynergyPartner) > 0;
+                string hint = hasPartner
+                    ? $"SYNERGY! (+ {partner.Name})"
+                    : $"EVO: + {partner.Name}";
+
+                var opt = new UpgradeOption
+                {
+                    Kind = meta.Kind,
+                    Title = meta.Name,
+                    Subtitle = lv == 0 ? $"NEW! {meta.Description}" : meta.Description,
+                    SynergyHint = hint,
+                    IsSynergyMatch = hasPartner,
+                    Accent = meta.Accent,
+                    NextLevel = lv + 1
+                };
+                pool.Add(opt);
+            }
+
+            // Shuffle with slight bias toward synergy matches
             for (int i = pool.Count - 1; i > 0; i--)
             {
                 int j = UnityEngine.Random.Range(0, i + 1);
@@ -368,6 +439,23 @@ namespace RedHoodSurvivor
                 pool[i] = pool[j];
                 pool[j] = tmp;
             }
+            pool.Sort((a, b) =>
+            {
+                int scoreA = a.IsSynergyMatch ? 1 : 0;
+                int scoreB = b.IsSynergyMatch ? 1 : 0;
+                return scoreB.CompareTo(scoreA);
+            });
+
+            // Re-mix top 5 so synergy items still vary
+            int mixCap = Mathf.Min(5, pool.Count);
+            for (int i = mixCap - 1; i > 0; i--)
+            {
+                int j = UnityEngine.Random.Range(0, i + 1);
+                var tmp = pool[i];
+                pool[i] = pool[j];
+                pool[j] = tmp;
+            }
+
             for (int i = 0; i < 3 && i < pool.Count; i++)
             {
                 _currentChoices.Add(pool[i]);

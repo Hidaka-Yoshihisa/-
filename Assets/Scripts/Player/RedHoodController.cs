@@ -144,13 +144,14 @@ namespace RedHoodSurvivor
             if (_iframeTimer > 0f) return;
 
             _iframeTimer = DamageIframeSeconds;
-            CurrentHp = Mathf.Max(0f, CurrentHp - amount);
+            float scaled = amount * (_combat != null ? _combat.ArmorDamageScale : 1f);
+            CurrentHp = Mathf.Max(0f, CurrentHp - scaled);
             HpChanged?.Invoke(CurrentHp, MaxHp);
 
             if (_animator != null) _animator.TriggerPop(0.86f, 0.14f);
             if (FeelAndVfxManager.Instance != null)
             {
-                FeelAndVfxManager.Instance.PlayDamageFeedback(transform.position + Vector3.up * 0.8f, amount);
+                FeelAndVfxManager.Instance.PlayDamageFeedback(transform.position + Vector3.up * 0.8f, scaled);
             }
             if (SynthAudioManager.Instance != null)
             {
@@ -163,6 +164,13 @@ namespace RedHoodSurvivor
             }
         }
 
+        public void ApplyArmorUpgrade()
+        {
+            MaxHp += 20f;
+            CurrentHp = Mathf.Min(MaxHp, CurrentHp + 20f);
+            HpChanged?.Invoke(CurrentHp, MaxHp);
+        }
+
         public void Heal(float amount)
         {
             CurrentHp = Mathf.Min(MaxHp, CurrentHp + amount);
@@ -171,6 +179,13 @@ namespace RedHoodSurvivor
 
         void OnTriggerEnter(Collider other)
         {
+            var chest = other.GetComponent<GrannyChest>();
+            if (chest != null && !chest.Collected)
+            {
+                chest.Collect(this);
+                return;
+            }
+
             var gem = other.GetComponent<XpGem>();
             if (gem != null && !gem.Collected)
             {

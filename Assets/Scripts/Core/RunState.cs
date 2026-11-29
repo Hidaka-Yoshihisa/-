@@ -5,6 +5,7 @@ namespace RedHoodSurvivor
         Title,
         Playing,
         LevelUp,
+        ChestReward,
         Paused,
         Won,
         Lost

@@ -42,6 +42,11 @@ namespace RedHoodSurvivor
         public static readonly Color AccentMikiri = Hex("#4DE3E8");
         public static readonly Color AccentHeal = Hex("#6EEB83");
         public static readonly Color AccentBread = Hex("#E9B44C");
+        public static readonly Color AccentWine = Hex("#9B3DF5");
+        public static readonly Color AccentHellfire = Hex("#C77DFF");
+        public static readonly Color AccentWind = Hex("#72EFDD");
+        public static readonly Color AccentChest = Hex("#D99A3B");
+        public static readonly Color AccentEvoGold = Hex("#FFD166");
 
         // Sky & Lighting
         public static readonly Color SkyTop = Hex("#2B3B54");

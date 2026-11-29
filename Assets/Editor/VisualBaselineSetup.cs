@@ -125,11 +125,13 @@ namespace RedHoodSurvivor.Editor
                 profile = ScriptableObject.CreateInstance<VolumeProfile>();
                 AssetDatabase.CreateAsset(profile, ProfilePath);
             }
+            profile.components.RemoveAll(c => c == null);
 
             if (!profile.TryGet<Tonemapping>(out var tonemapping))
                 tonemapping = profile.Add<Tonemapping>(true);
             tonemapping.mode.overrideState = true;
             tonemapping.mode.value = TonemappingMode.Neutral;
+            EnsureSubAsset(tonemapping, profile);
 
             if (!profile.TryGet<Bloom>(out var bloom))
                 bloom = profile.Add<Bloom>(true);
@@ -139,6 +141,7 @@ namespace RedHoodSurvivor.Editor
             bloom.intensity.value = 0.35f;
             bloom.scatter.overrideState = true;
             bloom.scatter.value = 0.65f;
+            EnsureSubAsset(bloom, profile);
 
             if (!profile.TryGet<Vignette>(out var vignette))
                 vignette = profile.Add<Vignette>(true);
@@ -148,6 +151,7 @@ namespace RedHoodSurvivor.Editor
             vignette.smoothness.value = 0.35f;
             vignette.color.overrideState = true;
             vignette.color.value = Palette.Shadow;
+            EnsureSubAsset(vignette, profile);
 
             if (!profile.TryGet<ColorAdjustments>(out var colorAdj))
                 colorAdj = profile.Add<ColorAdjustments>(true);
@@ -155,6 +159,7 @@ namespace RedHoodSurvivor.Editor
             colorAdj.saturation.value = 8f;
             colorAdj.contrast.overrideState = true;
             colorAdj.contrast.value = 6f;
+            EnsureSubAsset(colorAdj, profile);
 
             EditorUtility.SetDirty(profile);
 
@@ -177,7 +182,15 @@ namespace RedHoodSurvivor.Editor
                 new EditorBuildSettingsScene(ScenePath, true)
             };
 
-            return $"Baseline OK | Tier={QualitySettings.GetQualityLevel()} ({names[QualitySettings.GetQualityLevel()]}) | HDR={urpAsset?.supportsHDR} | PostProc={camData.renderPostProcessing} | Volume={globalVol.sharedProfile != null} | RP={GraphicsSettings.currentRenderPipeline != null}";
+            return $"Baseline OK | Tier={QualitySettings.GetQualityLevel()} ({names[QualitySettings.GetQualityLevel()]}) | HDR={urpAsset?.supportsHDR} | PostProc={camData.renderPostProcessing} | Volume={globalVol.sharedProfile != null} | VolOverrides={profile.components.Count} | RP={GraphicsSettings.currentRenderPipeline != null}";
+        }
+
+        static void EnsureSubAsset(VolumeComponent comp, VolumeProfile profile)
+        {
+            if (comp != null && !AssetDatabase.Contains(comp))
+            {
+                AssetDatabase.AddObjectToAsset(comp, profile);
+            }
         }
 
         public static void EnsureFolders()

@@ -87,6 +87,14 @@ namespace RedHoodSurvivor
             }
         }
 
+        public void ForceAttract(RedHoodController player)
+        {
+            if (!Collected && player != null)
+            {
+                _magnetTarget = player;
+            }
+        }
+
         public void Collect(RedHoodController player)
         {
             if (Collected) return;

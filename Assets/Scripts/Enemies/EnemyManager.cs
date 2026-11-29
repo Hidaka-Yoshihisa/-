@@ -24,9 +24,11 @@ namespace RedHoodSurvivor
         private RedHoodController _player;
         private Light _mainLight;
         private float _spawnTimer;
-        private bool _midBossSpawned;
+        private int _midBossStage;
         private bool _alphaBossSpawned;
         private WolfEntity _activeBoss;
+        private static readonly float[] MidBossTimes = { 45f, 90f, 135f };
+        private static readonly float[] MidBossHpScales = { 0.75f, 1.15f, 1.60f };
 
         void Awake()
         {
@@ -88,11 +90,12 @@ namespace RedHoodSurvivor
                 }
             }
 
-            // Mid-boss & Alpha boss milestones
-            if (!_midBossSpawned && elapsed >= GameLoop.Instance.MidBossSpawnSeconds)
+            // Mid-boss (3 waves) & Alpha boss milestones
+            if (_midBossStage < MidBossTimes.Length && elapsed >= MidBossTimes[_midBossStage])
             {
-                _midBossSpawned = true;
-                _activeBoss = SpawnWolf(WolfKind.GrannyMidBoss, 1.0f);
+                float hpScale = MidBossHpScales[_midBossStage];
+                _midBossStage++;
+                _activeBoss = SpawnWolf(WolfKind.GrannyMidBoss, hpScale);
                 if (FeelAndVfxManager.Instance != null)
                 {
                     FeelAndVfxManager.Instance.SpawnFloatingText(_player.transform.position + Vector3.up * 2.2f, "GRANNY WOLF APPROACHES!", Palette.AccentDanger, 1.35f);
@@ -188,7 +191,12 @@ namespace RedHoodSurvivor
             if (PickupManager.Instance != null)
             {
                 PickupManager.Instance.SpawnXpGem(deathPos, xp);
-                if (wasMid || UnityEngine.Random.value < 0.045f)
+                if (wasMid)
+                {
+                    PickupManager.Instance.SpawnGrannyChest(deathPos);
+                    PickupManager.Instance.SpawnHealMeat(deathPos + new Vector3(1.1f, 0f, 0.4f));
+                }
+                else if (UnityEngine.Random.value < 0.045f)
                 {
                     PickupManager.Instance.SpawnHealMeat(deathPos + new Vector3(0.5f, 0f, 0.3f));
                 }

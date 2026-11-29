@@ -18,6 +18,7 @@ namespace RedHoodSurvivor
         private GameObject _titlePanel;
         private GameObject _hudPanel;
         private GameObject _levelUpPanel;
+        private GameObject _chestPanel;
         private GameObject _pausePanel;
         private GameObject _endPanel;
         private Image _fadeOverlay;
@@ -27,6 +28,7 @@ namespace RedHoodSurvivor
         private TextMeshProUGUI _goalTimerText;
         private TextMeshProUGUI _levelText;
         private TextMeshProUGUI _statsText;
+        private TextMeshProUGUI _buildSummaryText;
         private TextMeshProUGUI _bossNameText;
         private GameObject _bossBarGroup;
         private Image _bossBarFill;
@@ -39,7 +41,14 @@ namespace RedHoodSurvivor
         private readonly Button[] _choiceButtons = new Button[3];
         private readonly TextMeshProUGUI[] _choiceTitles = new TextMeshProUGUI[3];
         private readonly TextMeshProUGUI[] _choiceDescs = new TextMeshProUGUI[3];
+        private readonly TextMeshProUGUI[] _choiceSynergies = new TextMeshProUGUI[3];
         private readonly Image[] _choiceAccents = new Image[3];
+
+        private Image _chestTrimImage;
+        private TextMeshProUGUI _chestHeadingText;
+        private TextMeshProUGUI _chestTitleText;
+        private TextMeshProUGUI _chestRecipeText;
+        private TextMeshProUGUI _chestDescText;
 
         private TextMeshProUGUI _endHeadingText;
         private TextMeshProUGUI _endStatsText;
@@ -76,6 +85,7 @@ namespace RedHoodSurvivor
                 loop.StatsChanged += OnStatsChanged;
                 loop.SpiritChanged += OnSpiritChanged;
                 loop.LevelUpTriggered += OnLevelUpTriggered;
+                loop.ChestOpened += OnChestOpened;
                 loop.AwakeningChanged += OnAwakeningChanged;
             }
 
@@ -115,12 +125,20 @@ namespace RedHoodSurvivor
             else if (loop.State == RunState.Playing)
             {
                 UpdateHudTimer(loop);
+                UpdateBuildSummary();
             }
             else if (loop.State == RunState.LevelUp && Keyboard.current != null)
             {
                 if (Keyboard.current.digit1Key.wasPressedThisFrame) SelectUpgrade(0);
                 else if (Keyboard.current.digit2Key.wasPressedThisFrame) SelectUpgrade(1);
                 else if (Keyboard.current.digit3Key.wasPressedThisFrame) SelectUpgrade(2);
+            }
+            else if (loop.State == RunState.ChestReward && Keyboard.current != null)
+            {
+                if (Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.enterKey.wasPressedThisFrame)
+                {
+                    CloseChestModal();
+                }
             }
         }
 
@@ -176,11 +194,22 @@ namespace RedHoodSurvivor
             }
         }
 
+        void UpdateBuildSummary()
+        {
+            if (_buildSummaryText == null) return;
+            var combat = FindAnyObjectByType<AutoAttackController>();
+            if (combat != null)
+            {
+                _buildSummaryText.text = combat.GetBuildSummaryText();
+            }
+        }
+
         void RefreshVisibility(RunState state)
         {
             if (_titlePanel != null) _titlePanel.SetActive(state == RunState.Title);
-            if (_hudPanel != null) _hudPanel.SetActive(state == RunState.Playing || state == RunState.LevelUp || state == RunState.Paused);
+            if (_hudPanel != null) _hudPanel.SetActive(state == RunState.Playing || state == RunState.LevelUp || state == RunState.ChestReward || state == RunState.Paused);
             if (_levelUpPanel != null) _levelUpPanel.SetActive(state == RunState.LevelUp);
+            if (_chestPanel != null) _chestPanel.SetActive(state == RunState.ChestReward);
             if (_pausePanel != null) _pausePanel.SetActive(state == RunState.Paused);
             if (_endPanel != null) _endPanel.SetActive(state == RunState.Won || state == RunState.Lost);
         }
@@ -303,6 +332,8 @@ namespace RedHoodSurvivor
                     _choiceButtons[i].gameObject.SetActive(true);
                     _choiceTitles[i].text = $"[{i + 1}] {opt.Title} (LV {opt.NextLevel})";
                     _choiceDescs[i].text = opt.Subtitle;
+                    _choiceSynergies[i].text = opt.SynergyHint;
+                    _choiceSynergies[i].color = opt.IsSynergyMatch ? Palette.AccentEvoGold : Palette.UiTextMuted;
                     _choiceAccents[i].color = opt.Accent;
                 }
                 else
@@ -310,6 +341,36 @@ namespace RedHoodSurvivor
                     _choiceButtons[i].gameObject.SetActive(false);
                 }
             }
+        }
+
+        void OnChestOpened(ChestRewardResult reward)
+        {
+            if (reward == null) return;
+            if (_chestTrimImage != null) _chestTrimImage.color = reward.Accent;
+            if (_chestHeadingText != null)
+            {
+                _chestHeadingText.text = reward.Heading;
+                _chestHeadingText.color = reward.Accent;
+            }
+            if (_chestTitleText != null)
+            {
+                _chestTitleText.text = reward.Title;
+                _chestTitleText.color = reward.IsEvolution ? Palette.AccentEvoGold : Palette.UiText;
+            }
+            if (_chestRecipeText != null) _chestRecipeText.text = reward.RecipeLine;
+            if (_chestDescText != null) _chestDescText.text = reward.Description;
+
+            if (reward.IsEvolution)
+            {
+                TriggerMilestoneBanner("WEAPON EVOLVED!", Palette.AccentEvoGold);
+            }
+        }
+
+        public void CloseChestModal()
+        {
+            if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayUiClick();
+            UpdateBuildSummary();
+            GameLoop.Instance?.CloseChestReward();
         }
 
         public void SelectUpgrade(int index)
@@ -414,13 +475,15 @@ namespace RedHoodSurvivor
             _spiritFill = CreateBar("SpiritFill", leftCard.transform, new Vector2(0.20f, 0.10f), new Vector2(0.94f, 0.25f), Palette.AccentMikiri);
             _spiritFill.fillAmount = 0f;
 
-            // Top-Right Stats & Weapon Glyphs
-            var rightCard = CreatePanel("StatsCard", _hudPanel.transform, new Vector2(0.73f, 0.85f), new Vector2(0.98f, 0.97f), Palette.UiPanel, true);
+            // Top-Right Stats & Weapon Build Summary
+            var rightCard = CreatePanel("StatsCard", _hudPanel.transform, new Vector2(0.71f, 0.80f), new Vector2(0.98f, 0.97f), Palette.UiPanel, true);
             _statsText = CreateStyledText("StatsText", rightCard.transform, "KILLS 0   |   MIKIRI 0", 22f, Palette.UiText, TextAlignmentOptions.Right);
-            Stretch(_statsText.rectTransform, new Vector2(0.06f, 0.48f), new Vector2(0.94f, 0.92f));
-            CreateGlyphIcon("IconFist", rightCard.transform, new Vector2(0.54f, 0.12f), new Vector2(0.65f, 0.46f), UiSpriteFactory.FistGlyph(), Palette.RedHoodPrimary);
-            CreateGlyphIcon("IconHood", rightCard.transform, new Vector2(0.69f, 0.12f), new Vector2(0.80f, 0.46f), UiSpriteFactory.HoodGlyph(), Palette.AccentDanger);
-            CreateGlyphIcon("IconMikiri", rightCard.transform, new Vector2(0.84f, 0.12f), new Vector2(0.95f, 0.46f), UiSpriteFactory.StarGlyph(), Palette.AccentMikiri);
+            Stretch(_statsText.rectTransform, new Vector2(0.06f, 0.56f), new Vector2(0.94f, 0.94f));
+            _buildSummaryText = CreateStyledText("BuildSummaryText", rightCard.transform, "WPN: FIST L1 | HOOD L1", 15f, Palette.AccentXP, TextAlignmentOptions.Left);
+            Stretch(_buildSummaryText.rectTransform, new Vector2(0.06f, 0.08f), new Vector2(0.64f, 0.54f));
+            CreateGlyphIcon("IconFist", rightCard.transform, new Vector2(0.66f, 0.14f), new Vector2(0.74f, 0.48f), UiSpriteFactory.FistGlyph(), Palette.RedHoodPrimary);
+            CreateGlyphIcon("IconHood", rightCard.transform, new Vector2(0.77f, 0.14f), new Vector2(0.85f, 0.48f), UiSpriteFactory.HoodGlyph(), Palette.AccentDanger);
+            CreateGlyphIcon("IconMikiri", rightCard.transform, new Vector2(0.88f, 0.14f), new Vector2(0.96f, 0.48f), UiSpriteFactory.StarGlyph(), Palette.AccentMikiri);
 
             // Milestone Banner (top-center, clear of cards)
             _bannerText = CreateStyledText("MilestoneBanner", transform, "LEVEL 2!", 56f, Palette.AccentXP, TextAlignmentOptions.Center);
@@ -436,22 +499,47 @@ namespace RedHoodSurvivor
             {
                 int idx = i;
                 float xMin = 0.14f + i * 0.25f;
-                var card = CreatePanel($"ChoiceCard_{i}", _levelUpPanel.transform, new Vector2(xMin, 0.24f), new Vector2(xMin + 0.22f, 0.68f), Palette.UiPanelLight, true);
+                var card = CreatePanel($"ChoiceCard_{i}", _levelUpPanel.transform, new Vector2(xMin, 0.22f), new Vector2(xMin + 0.22f, 0.68f), Palette.UiPanelLight, true);
                 var btn = card.AddComponent<Button>();
                 btn.onClick.AddListener(() => SelectUpgrade(idx));
                 _choiceButtons[i] = btn;
 
-                var accentBar = CreatePanel($"Accent_{i}", card.transform, new Vector2(0.08f, 0.85f), new Vector2(0.92f, 0.92f), Palette.RedHoodPrimary, false).GetComponent<Image>();
+                var accentBar = CreatePanel($"Accent_{i}", card.transform, new Vector2(0.08f, 0.86f), new Vector2(0.92f, 0.93f), Palette.RedHoodPrimary, false).GetComponent<Image>();
                 _choiceAccents[i] = accentBar;
 
-                var cTitle = CreateStyledText($"ChoiceTitle_{i}", card.transform, "UPGRADE", 22f, Palette.UiText, TextAlignmentOptions.Center);
-                Stretch(cTitle.rectTransform, new Vector2(0.06f, 0.50f), new Vector2(0.94f, 0.80f));
+                var cTitle = CreateStyledText($"ChoiceTitle_{i}", card.transform, "UPGRADE", 21f, Palette.UiText, TextAlignmentOptions.Center);
+                Stretch(cTitle.rectTransform, new Vector2(0.06f, 0.54f), new Vector2(0.94f, 0.83f));
                 _choiceTitles[i] = cTitle;
 
-                var cDesc = CreateStyledText($"ChoiceDesc_{i}", card.transform, "Description", 21f, Palette.UiTextMuted, TextAlignmentOptions.Center);
-                Stretch(cDesc.rectTransform, new Vector2(0.08f, 0.12f), new Vector2(0.92f, 0.48f));
+                var cDesc = CreateStyledText($"ChoiceDesc_{i}", card.transform, "Description", 19f, Palette.UiTextMuted, TextAlignmentOptions.Center);
+                Stretch(cDesc.rectTransform, new Vector2(0.08f, 0.24f), new Vector2(0.92f, 0.52f));
                 _choiceDescs[i] = cDesc;
+
+                var cSyn = CreateStyledText($"ChoiceSynergy_{i}", card.transform, "EVO", 16f, Palette.AccentEvoGold, TextAlignmentOptions.Center);
+                Stretch(cSyn.rectTransform, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.22f));
+                _choiceSynergies[i] = cSyn;
             }
+
+            // 3b. Granny's Chest / Evolution Modal
+            _chestPanel = CreatePanel("ChestPanel", transform, Vector2.zero, Vector2.one, new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.78f), false);
+            var chestTrim = CreatePanel("ChestTrim", _chestPanel.transform, new Vector2(0.24f, 0.21f), new Vector2(0.76f, 0.77f), Palette.AccentEvoGold, true);
+            _chestTrimImage = chestTrim.GetComponent<Image>();
+            var chestBgCol = new Color(Palette.UiPanel.r, Palette.UiPanel.g, Palette.UiPanel.b, 1f);
+            var chestBox = CreatePanel("ChestBox", chestTrim.transform, new Vector2(0.015f, 0.022f), new Vector2(0.985f, 0.978f), chestBgCol, true);
+
+            _chestHeadingText = CreateStyledText("ChestHeading", chestBox.transform, "WEAPON EVOLUTION!", 38f, Palette.AccentEvoGold, TextAlignmentOptions.Center);
+            Stretch(_chestHeadingText.rectTransform, new Vector2(0.06f, 0.74f), new Vector2(0.94f, 0.94f));
+
+            _chestRecipeText = CreateStyledText("ChestRecipe", chestBox.transform, "HUNDRED FISTS + RAPID STRIKE", 22f, Palette.UiTextMuted, TextAlignmentOptions.Center);
+            Stretch(_chestRecipeText.rectTransform, new Vector2(0.06f, 0.60f), new Vector2(0.94f, 0.74f));
+
+            _chestTitleText = CreateStyledText("ChestTitle", chestBox.transform, "METEOR THOUSAND FISTS", 42f, Palette.AccentEvoGold, TextAlignmentOptions.Center);
+            Stretch(_chestTitleText.rectTransform, new Vector2(0.06f, 0.40f), new Vector2(0.94f, 0.60f));
+
+            _chestDescText = CreateStyledText("ChestDesc", chestBox.transform, "Evolution effect description", 24f, Palette.UiText, TextAlignmentOptions.Center);
+            Stretch(_chestDescText.rectTransform, new Vector2(0.08f, 0.23f), new Vector2(0.92f, 0.40f));
+
+            CreateUiButton("ChestContinueBtn", chestBox.transform, "CONTINUE (SPACE / CLICK)", new Vector2(0.22f, 0.06f), new Vector2(0.78f, 0.20f), Palette.RedHoodPrimary, CloseChestModal);
 
             // 4. Pause Panel (with Music & SFX sliders)
             _pausePanel = CreatePanel("PausePanel", transform, Vector2.zero, Vector2.one, new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.72f), false);
