@@ -5,30 +5,34 @@ using UnityEngine.Pool;
 namespace RedHoodSurvivor
 {
     /// <summary>
-    /// Manages wolf crowd spawning via ObjectPool, wave escalation, Mid-Boss & Alpha Boss spawns,
-    /// and real-time Day -> Dusk -> Full Moon URP lighting progression.
+    /// High-density wolf crowd manager supporting 230-310+ active enemies, pack swarm waves,
+    /// Golden Treasure Wolf spawns, Mid-Bosses, Alpha Boss, and Crimson Moon Hard scaling.
     /// </summary>
     public class EnemyManager : MonoBehaviour
     {
         public static EnemyManager Instance { get; private set; }
 
         [Header("Crowd Tuning")]
-        public int MaxActiveWolves = 110;
-        public float SpawnRadiusMin = 15f;
-        public float SpawnRadiusMax = 24f;
+        public int BaseMaxActiveWolves = 230;
+        public float SpawnRadiusMin = 15.5f;
+        public float SpawnRadiusMax = 25.0f;
 
         private ObjectPool<WolfEntity> _wolfPool;
-        private readonly List<WolfEntity> _activeWolves = new List<WolfEntity>();
+        private readonly List<WolfEntity> _activeWolves = new List<WolfEntity>(340);
         public IReadOnlyList<WolfEntity> ActiveWolves => _activeWolves;
 
         private RedHoodController _player;
         private Light _mainLight;
         private float _spawnTimer;
+        private float _packWaveTimer = 14f;
         private int _midBossStage;
+        private int _treasureStage;
         private bool _alphaBossSpawned;
         private WolfEntity _activeBoss;
+
         private static readonly float[] MidBossTimes = { 45f, 90f, 135f };
-        private static readonly float[] MidBossHpScales = { 0.75f, 1.15f, 1.60f };
+        private static readonly float[] MidBossHpScales = { 0.85f, 1.35f, 1.90f };
+        private static readonly float[] TreasureWolfTimes = { 28f, 68f, 112f, 154f };
 
         void Awake()
         {
@@ -50,8 +54,8 @@ namespace RedHoodSurvivor
                 actionOnRelease: w => w.gameObject.SetActive(false),
                 actionOnDestroy: w => { if (w != null) Destroy(w.gameObject); },
                 collectionCheck: false,
-                defaultCapacity: 40,
-                maxSize: 150
+                defaultCapacity: 96,
+                maxSize: 360
             );
         }
 
@@ -66,67 +70,91 @@ namespace RedHoodSurvivor
 
         void Update()
         {
-            if (GameLoop.Instance == null || GameLoop.Instance.State != RunState.Playing) return;
+            var loop = GameLoop.Instance;
+            if (loop == null || loop.State != RunState.Playing) return;
             if (_player == null) _player = FindAnyObjectByType<RedHoodController>();
             if (_player == null) return;
 
-            float elapsed = GameLoop.Instance.ElapsedSeconds;
-            float progress = Mathf.Clamp01(elapsed / Mathf.Max(1f, GameLoop.Instance.TargetRunSeconds));
-            UpdateDayToFullMoonLighting(progress);
+            var diff = MetaProgressionDatabase.GetDifficulty(loop.ActiveDifficulty);
+            float elapsed = loop.ElapsedSeconds;
+            float progress = Mathf.Clamp01(elapsed / Mathf.Max(1f, loop.TargetRunSeconds));
+            UpdateDayToFullMoonLighting(progress, loop.ActiveDifficulty == DifficultyMode.CrimsonMoonHard);
 
-            // Spawn wave cadence
-            float spawnInterval = Mathf.Lerp(0.85f, 0.24f, progress);
+            int maxWolves = Mathf.RoundToInt(BaseMaxActiveWolves * diff.MaxCrowdMult);
+            float hpScale = (1f + progress * 1.65f) * diff.EnemyHpMult;
+
+            // Continuous wave spawning (scales up into dense swarms!)
+            float baseInterval = Mathf.Lerp(0.55f, 0.14f, progress) / diff.SpawnRateMult;
             _spawnTimer -= Time.deltaTime;
-            if (_spawnTimer <= 0f && _activeWolves.Count < MaxActiveWolves)
+            if (_spawnTimer <= 0f && _activeWolves.Count < maxWolves)
             {
-                _spawnTimer = spawnInterval;
-                int batch = progress > 0.5f ? 2 : 1;
-                for (int i = 0; i < batch && _activeWolves.Count < MaxActiveWolves; i++)
+                _spawnTimer = baseInterval;
+                int batch = progress > 0.65f ? 3 : (progress > 0.25f ? 2 : 1);
+                if (loop.ActiveDifficulty == DifficultyMode.CrimsonMoonHard) batch++;
+
+                for (int i = 0; i < batch && _activeWolves.Count < maxWolves; i++)
                 {
-                    WolfKind kind = UnityEngine.Random.value < Mathf.Lerp(0.18f, 0.42f, progress)
-                        ? WolfKind.Lunge
-                        : WolfKind.Hungry;
-                    SpawnWolf(kind, 1f + progress * 1.4f);
+                    WolfKind kind = PickWaveWolfKind(progress);
+                    SpawnWolf(kind, hpScale, diff.EnemySpeedMult, diff.EnemyDamageMult);
+                }
+            }
+
+            // Periodic coordinated SwarmPup pack ambush (6-10 pups rushing together from one flank!)
+            _packWaveTimer -= Time.deltaTime;
+            if (_packWaveTimer <= 0f && _activeWolves.Count + 6 <= maxWolves)
+            {
+                _packWaveTimer = Mathf.Lerp(16f, 9.5f, progress) / diff.SpawnRateMult;
+                SpawnSwarmPack(progress, hpScale, diff);
+            }
+
+            // Golden Treasure Wolf milestones (guaranteed Chest drop!)
+            if (_treasureStage < TreasureWolfTimes.Length && elapsed >= TreasureWolfTimes[_treasureStage])
+            {
+                _treasureStage++;
+                SpawnWolf(WolfKind.GoldenTreasureWolf, hpScale * 1.15f, diff.EnemySpeedMult, diff.EnemyDamageMult);
+                if (FeelAndVfxManager.Instance != null)
+                {
+                    FeelAndVfxManager.Instance.SpawnFloatingText(_player.transform.position + Vector3.up * 2.0f, "黄金の宝箱オオカミ出現！", Palette.AccentEvoGold, 1.3f);
                 }
             }
 
             // Mid-boss (3 waves) & Alpha boss milestones
             if (_midBossStage < MidBossTimes.Length && elapsed >= MidBossTimes[_midBossStage])
             {
-                float hpScale = MidBossHpScales[_midBossStage];
+                float bossHp = MidBossHpScales[_midBossStage] * diff.EnemyHpMult;
                 _midBossStage++;
-                _activeBoss = SpawnWolf(WolfKind.GrannyMidBoss, hpScale);
+                _activeBoss = SpawnWolf(WolfKind.GrannyMidBoss, bossHp, diff.EnemySpeedMult, diff.EnemyDamageMult);
                 if (FeelAndVfxManager.Instance != null)
                 {
                     FeelAndVfxManager.Instance.SpawnFloatingText(_player.transform.position + Vector3.up * 2.2f, "おばあちゃん変装オオカミ出現！", Palette.AccentDanger, 1.35f);
                 }
             }
 
-            if (!_alphaBossSpawned && elapsed >= GameLoop.Instance.TargetRunSeconds)
+            if (!_alphaBossSpawned && elapsed >= loop.TargetRunSeconds)
             {
                 _alphaBossSpawned = true;
-                _activeBoss = SpawnWolf(WolfKind.AlphaBoss, 1.0f);
+                _activeBoss = SpawnWolf(WolfKind.AlphaBoss, 1.25f * diff.EnemyHpMult, diff.EnemySpeedMult, diff.EnemyDamageMult);
                 if (FeelAndVfxManager.Instance != null)
                 {
-                    FeelAndVfxManager.Instance.SpawnFloatingText(_player.transform.position + Vector3.up * 2.4f, "満月の大ボス出現！", Palette.AccentAura, 1.5f);
+                    string bossMsg = loop.ActiveDifficulty == DifficultyMode.CrimsonMoonHard ? "紅月の大魔王ウルフ出現！" : "満月の大ボス出現！";
+                    FeelAndVfxManager.Instance.SpawnFloatingText(_player.transform.position + Vector3.up * 2.4f, bossMsg, Palette.AccentAura, 1.5f);
                 }
             }
 
-            // Update active boss HUD status
             if (_activeBoss != null && !_activeBoss.IsDead)
             {
-                string title = _activeBoss.Kind == WolfKind.AlphaBoss ? "暴風のビッグ・バッド・ウルフ" : "おばあちゃん変装オオカミ";
-                GameLoop.Instance.SetBossStatus(true, title, _activeBoss.CurrentHp / _activeBoss.MaxHp);
+                string title = _activeBoss.Kind == WolfKind.AlphaBoss
+                    ? (loop.ActiveDifficulty == DifficultyMode.CrimsonMoonHard ? "紅月の覇王・ビッグバッドウルフ" : "暴風のビッグ・バッド・ウルフ")
+                    : "おばあちゃん変装オオカミ";
+                loop.SetBossStatus(true, title, _activeBoss.CurrentHp / _activeBoss.MaxHp);
             }
             else
             {
-                GameLoop.Instance.SetBossStatus(false, "", 0f);
+                loop.SetBossStatus(false, "", 0f);
             }
 
-            // Tick all active wolves and apply soft crowd separation
             float dt = Time.deltaTime;
-            int count = _activeWolves.Count;
-            for (int i = count - 1; i >= 0; i--)
+            for (int i = _activeWolves.Count - 1; i >= 0; i--)
             {
                 if (i >= _activeWolves.Count) continue;
                 var w = _activeWolves[i];
@@ -134,21 +162,22 @@ namespace RedHoodSurvivor
                 w.TickWolf(dt, _player);
             }
 
-            // Lightweight crowd separation (fast pair pass capped locally)
-            for (int i = 0; i < _activeWolves.Count; i++)
+            // Fast strided local crowd separation (handles 300+ wolves smoothly)
+            int total = _activeWolves.Count;
+            for (int i = 0; i < total; i++)
             {
                 var a = _activeWolves[i];
-                for (int j = i + 1; j < _activeWolves.Count && j < i + 10; j++)
+                for (int j = i + 1; j < total && j < i + 8; j++)
                 {
                     var b = _activeWolves[j];
-                    Vector3 diff = a.transform.position - b.transform.position;
-                    diff.y = 0f;
-                    float minD = (a.HitRadius + b.HitRadius) * 0.72f;
-                    float sq = diff.sqrMagnitude;
+                    Vector3 diffVec = a.transform.position - b.transform.position;
+                    diffVec.y = 0f;
+                    float minD = (a.HitRadius + b.HitRadius) * 0.70f;
+                    float sq = diffVec.sqrMagnitude;
                     if (sq > 0.0001f && sq < minD * minD)
                     {
                         float d = Mathf.Sqrt(sq);
-                        Vector3 push = (diff / d) * ((minD - d) * 0.45f);
+                        Vector3 push = (diffVec / d) * ((minD - d) * 0.45f);
                         a.transform.position += push;
                         b.transform.position -= push;
                     }
@@ -156,19 +185,69 @@ namespace RedHoodSurvivor
             }
         }
 
-        public WolfEntity SpawnWolf(WolfKind kind, float hpScale)
+        WolfKind PickWaveWolfKind(float progress)
+        {
+            float r = UnityEngine.Random.value;
+            if (progress < 0.22f)
+            {
+                if (r < 0.32f) return WolfKind.SwarmPup;
+                if (r < 0.50f) return WolfKind.Lunge;
+                return WolfKind.Hungry;
+            }
+            if (progress < 0.55f)
+            {
+                if (r < 0.24f) return WolfKind.SwarmPup;
+                if (r < 0.46f) return WolfKind.Lunge;
+                if (r < 0.62f) return WolfKind.ShadowStalker;
+                if (r < 0.74f) return WolfKind.ArmoredBrute;
+                return WolfKind.Hungry;
+            }
+
+            if (r < 0.22f) return WolfKind.SwarmPup;
+            if (r < 0.40f) return WolfKind.Lunge;
+            if (r < 0.58f) return WolfKind.ShadowStalker;
+            if (r < 0.74f) return WolfKind.ArmoredBrute;
+            if (r < 0.88f) return WolfKind.HowlerShaman;
+            return WolfKind.Hungry;
+        }
+
+        void SpawnSwarmPack(float progress, float hpScale, DifficultyMeta diff)
+        {
+            Vector3 center = _player != null ? _player.transform.position : Vector3.zero;
+            float baseAngle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+            float baseRadius = UnityEngine.Random.Range(SpawnRadiusMin + 1f, SpawnRadiusMax - 1f);
+            Vector3 packAnchor = center + new Vector3(Mathf.Cos(baseAngle) * baseRadius, 0f, Mathf.Sin(baseAngle) * baseRadius);
+
+            int packSize = Mathf.RoundToInt(Mathf.Lerp(5f, 9f, progress));
+            float limit = _player != null ? _player.ArenaRadius - 0.6f : 27f;
+
+            for (int i = 0; i < packSize; i++)
+            {
+                Vector2 jitter = UnityEngine.Random.insideUnitCircle * 2.2f;
+                Vector3 pos = packAnchor + new Vector3(jitter.x, 0f, jitter.y);
+                if (pos.sqrMagnitude > limit * limit) pos = pos.normalized * limit;
+                pos.y = 0f;
+
+                var wolf = _wolfPool.Get();
+                wolf.transform.position = pos;
+                wolf.Initialize(WolfKind.SwarmPup, hpScale, diff.EnemySpeedMult, diff.EnemyDamageMult, OnWolfKilled);
+                _activeWolves.Add(wolf);
+            }
+        }
+
+        public WolfEntity SpawnWolf(WolfKind kind, float hpScale, float speedMult = 1f, float dmgMult = 1f)
         {
             Vector3 center = _player != null ? _player.transform.position : Vector3.zero;
             float angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
             float radius = UnityEngine.Random.Range(SpawnRadiusMin, SpawnRadiusMax);
             Vector3 spawnPos = center + new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
-            float limit = _player != null ? _player.ArenaRadius - 0.5f : 30f;
+            float limit = _player != null ? _player.ArenaRadius - 0.5f : 27.5f;
             if (spawnPos.sqrMagnitude > limit * limit) spawnPos = spawnPos.normalized * limit;
             spawnPos.y = 0f;
 
             var wolf = _wolfPool.Get();
             wolf.transform.position = spawnPos;
-            wolf.Initialize(kind, hpScale, OnWolfKilled);
+            wolf.Initialize(kind, hpScale, speedMult, dmgMult, OnWolfKilled);
             _activeWolves.Add(wolf);
             return wolf;
         }
@@ -178,25 +257,27 @@ namespace RedHoodSurvivor
             _activeWolves.Remove(wolf);
             Vector3 deathPos = wolf.transform.position;
             int xp = wolf.XpReward;
-            bool wasAlpha = wolf.Kind == WolfKind.AlphaBoss;
-            bool wasMid = wolf.Kind == WolfKind.GrannyMidBoss;
+            WolfKind kind = wolf.Kind;
+            bool wasAlpha = kind == WolfKind.AlphaBoss;
+            bool dropsChest = kind == WolfKind.GrannyMidBoss || kind == WolfKind.GoldenTreasureWolf;
 
             if (_activeBoss == wolf) _activeBoss = null;
             _wolfPool.Release(wolf);
 
             if (FeelAndVfxManager.Instance != null)
             {
-                FeelAndVfxManager.Instance.PlayBurst(deathPos + Vector3.up * 0.5f, Palette.WolfSecondary, wasAlpha ? 24 : 9, 1.2f, 1.0f);
+                Color burstCol = kind == WolfKind.GoldenTreasureWolf ? Palette.AccentEvoGold : Palette.WolfSecondary;
+                FeelAndVfxManager.Instance.PlayBurst(deathPos + Vector3.up * 0.5f, burstCol, wasAlpha ? 24 : 8, 1.2f, 1.0f);
             }
             if (PickupManager.Instance != null)
             {
                 PickupManager.Instance.SpawnXpGem(deathPos, xp);
-                if (wasMid)
+                if (dropsChest)
                 {
                     PickupManager.Instance.SpawnGrannyChest(deathPos);
                     PickupManager.Instance.SpawnHealMeat(deathPos + new Vector3(1.1f, 0f, 0.4f));
                 }
-                else if (UnityEngine.Random.value < 0.045f)
+                else if (UnityEngine.Random.value < 0.032f)
                 {
                     PickupManager.Instance.SpawnHealMeat(deathPos + new Vector3(0.5f, 0f, 0.3f));
                 }
@@ -204,7 +285,8 @@ namespace RedHoodSurvivor
 
             if (GameLoop.Instance != null)
             {
-                GameLoop.Instance.RegisterKill(wasMid ? 25f : 4.5f);
+                float spirit = kind == WolfKind.GrannyMidBoss ? 24f : (kind == WolfKind.GoldenTreasureWolf ? 15f : (kind == WolfKind.SwarmPup ? 2.0f : 3.6f));
+                GameLoop.Instance.RegisterKill(spirit);
                 if (wasAlpha)
                 {
                     GameLoop.Instance.Win();
@@ -212,9 +294,10 @@ namespace RedHoodSurvivor
             }
         }
 
-        void UpdateDayToFullMoonLighting(float progress)
+        void UpdateDayToFullMoonLighting(float progress, bool crimsonHard)
         {
             if (_mainLight == null) return;
+            Color nightCol = crimsonHard ? Color.Lerp(Palette.MoonNight, Palette.AccentDanger, 0.42f) : Palette.MoonNight;
             if (progress < 0.5f)
             {
                 float t = progress * 2f;
@@ -225,8 +308,8 @@ namespace RedHoodSurvivor
             else
             {
                 float t = (progress - 0.5f) * 2f;
-                _mainLight.color = Color.Lerp(Palette.SunDusk, Palette.MoonNight, t);
-                _mainLight.intensity = Mathf.Lerp(1.05f, 0.92f, t);
+                _mainLight.color = Color.Lerp(Palette.SunDusk, nightCol, t);
+                _mainLight.intensity = Mathf.Lerp(1.05f, 0.94f, t);
                 RenderSettings.fogColor = Color.Lerp(Palette.Shadow * 0.8f, Palette.Shadow, t);
             }
         }

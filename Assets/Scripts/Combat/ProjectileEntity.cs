@@ -8,12 +8,14 @@ namespace RedHoodSurvivor
         KiOrb,
         KiBeam,
         RicochetBasket,
-        LobbedWine
+        LobbedWine,
+        SilverDagger,
+        AppleBomb
     }
 
     /// <summary>
-    /// Pooled projectile entity for Ki Wave, Crimson Wolf Beam, Gift Basket ricochets,
-    /// and lobbed Granny's Wine bottles, with custom 3D meshes and ribbon TrailRenderer.
+    /// Pooled projectile entity for Ki Wave, Crimson Beam, Ricochet Basket, Lobbed Wine,
+    /// Silver Hunter Daggers, and Explosive Apple Bombs.
     /// </summary>
     public class ProjectileEntity : MonoBehaviour
     {
@@ -28,6 +30,7 @@ namespace RedHoodSurvivor
         private float _remainingLife;
         private float _totalLife;
         private int _bouncesLeft;
+        private int _pierceLeft;
         private bool _evolved;
         private float _zoneRadius;
         private float _zoneTickDmg;
@@ -35,6 +38,7 @@ namespace RedHoodSurvivor
         private readonly HashSet<WolfEntity> _hitWolves = new HashSet<WolfEntity>();
         private System.Action<ProjectileEntity> _onRelease;
         private System.Action<Vector3, float, float, float, bool> _onSpawnZone;
+        private System.Action<Vector3, float, float, bool> _onAppleExplode;
 
         private MeshFilter _filter;
         private MeshRenderer _renderer;
@@ -44,6 +48,10 @@ namespace RedHoodSurvivor
         private Material _basketMat;
         private Material _evoBasketMat;
         private Material _wineMat;
+        private Material _daggerMat;
+        private Material _moonDaggerMat;
+        private Material _appleMat;
+        private Material _goldAppleMat;
         private Material _trailMat;
 
         void Awake()
@@ -53,6 +61,10 @@ namespace RedHoodSurvivor
             _basketMat = ToonMaterialFactory.CreateToon(Palette.RedHoodBasket, 1.8f, 0.25f);
             _evoBasketMat = ToonMaterialFactory.CreateToon(Palette.AccentEvoGold, 1.8f, 0.4f, Palette.AccentEvoGold * 0.8f);
             _wineMat = ToonMaterialFactory.CreateToon(Palette.AccentWine, 1.6f, 0.35f, Palette.AccentWine * 0.7f);
+            _daggerMat = ToonMaterialFactory.CreateVfx(Palette.WolfSecondary, Palette.VfxCoreWhite, 3, 7f, 0.95f);
+            _moonDaggerMat = ToonMaterialFactory.CreateVfx(Palette.AccentMikiri, Palette.AccentEvoGold, 3, 9f, 0.98f);
+            _appleMat = ToonMaterialFactory.CreateToon(Palette.RedHoodPrimary, 1.6f, 0.35f, Palette.RedHoodPrimary * 0.35f);
+            _goldAppleMat = ToonMaterialFactory.CreateToon(Palette.AccentEvoGold, 1.6f, 0.45f, Palette.AccentEvoGold * 0.6f);
 
             _trailMat = new Material(Shader.Find("Sprites/Default"));
             _trailMat.mainTexture = ProceduralVfxMeshes.GetSparkSpriteTexture();
@@ -69,7 +81,7 @@ namespace RedHoodSurvivor
             _trail.minVertexDistance = 0.15f;
         }
 
-        public void SetupLinear(ProjectileMode mode, Vector3 pos, Vector3 dir, float speed, float damage, float knockback, float hitRadius, float life, int bounces, bool evolved, System.Action<ProjectileEntity> onRelease)
+        public void SetupLinear(ProjectileMode mode, Vector3 pos, Vector3 dir, float speed, float damage, float knockback, float hitRadius, float life, int bounces, bool evolved, System.Action<ProjectileEntity> onRelease, int pierce = 999)
         {
             _mode = mode;
             pos.y = 0.75f;
@@ -85,9 +97,11 @@ namespace RedHoodSurvivor
             _remainingLife = life;
             _totalLife = life;
             _bouncesLeft = bounces;
+            _pierceLeft = pierce;
             _evolved = evolved;
             _onRelease = onRelease;
             _onSpawnZone = null;
+            _onAppleExplode = null;
             _hitWolves.Clear();
 
             if (_renderer != null && _filter != null)
@@ -106,6 +120,13 @@ namespace RedHoodSurvivor
                     _renderer.sharedMaterial = _kiMat;
                     _renderer.transform.localScale = new Vector3(hitRadius * 1.0f, hitRadius * 1.0f, hitRadius * 1.25f);
                     ConfigureTrail(0.20f, 0.24f, Palette.AccentMikiri, Palette.VfxCoreWhite);
+                }
+                else if (mode == ProjectileMode.SilverDagger)
+                {
+                    _filter.sharedMesh = ProceduralVfxMeshes.GetEnergyLance();
+                    _renderer.sharedMaterial = evolved ? _moonDaggerMat : _daggerMat;
+                    _renderer.transform.localScale = new Vector3(hitRadius * 0.55f, hitRadius * 0.35f, hitRadius * 1.65f);
+                    ConfigureTrail(0.14f, 0.16f, evolved ? Palette.AccentMikiri : Palette.WolfSecondary, Palette.VfxCoreWhite);
                 }
                 else
                 {
@@ -132,6 +153,7 @@ namespace RedHoodSurvivor
             _zoneTickDmg = tickDmg;
             _zoneDuration = zoneDuration;
             _onSpawnZone = onSpawnZone;
+            _onAppleExplode = null;
             _onRelease = onRelease;
             _hitWolves.Clear();
 
@@ -142,6 +164,34 @@ namespace RedHoodSurvivor
                 _renderer.transform.localRotation = Quaternion.identity;
                 _renderer.transform.localScale = Vector3.one * 1.35f;
                 ConfigureTrail(0.22f, 0.22f, evolved ? Palette.AccentHellfire : Palette.AccentWine, Palette.VfxCoreWhite);
+            }
+        }
+
+        public void SetupLobbedApple(Vector3 startPos, Vector3 targetPos, float flightDuration, float blastRadius, float blastDamage, bool evolved, System.Action<Vector3, float, float, bool> onExplode, System.Action<ProjectileEntity> onRelease)
+        {
+            _mode = ProjectileMode.AppleBomb;
+            startPos.y = 0.8f;
+            targetPos.y = 0f;
+            _startPos = startPos;
+            _targetPos = targetPos;
+            transform.position = startPos;
+            _totalLife = Mathf.Max(0.18f, flightDuration);
+            _remainingLife = _totalLife;
+            _evolved = evolved;
+            _zoneRadius = blastRadius;
+            _damage = blastDamage;
+            _onAppleExplode = onExplode;
+            _onSpawnZone = null;
+            _onRelease = onRelease;
+            _hitWolves.Clear();
+
+            if (_renderer != null && _filter != null)
+            {
+                _filter.sharedMesh = ProceduralCharMeshes.GetChibiHeadMesh();
+                _renderer.sharedMaterial = evolved ? _goldAppleMat : _appleMat;
+                _renderer.transform.localRotation = Quaternion.identity;
+                _renderer.transform.localScale = Vector3.one * (evolved ? 1.15f : 0.90f);
+                ConfigureTrail(0.20f, 0.24f, evolved ? Palette.AccentEvoGold : Palette.RedHoodPrimary, Palette.VfxCoreWhite);
             }
         }
 
@@ -167,21 +217,28 @@ namespace RedHoodSurvivor
             float dt = Time.deltaTime;
             _remainingLife -= dt;
 
-            if (_mode == ProjectileMode.LobbedWine)
+            if (_mode == ProjectileMode.LobbedWine || _mode == ProjectileMode.AppleBomb)
             {
                 float u = 1f - Mathf.Clamp01(_remainingLife / _totalLife);
                 Vector3 pos = Vector3.Lerp(_startPos, _targetPos, u);
-                pos.y = Mathf.Lerp(0.8f, 0.1f, u) + Mathf.Sin(u * Mathf.PI) * 2.8f;
+                pos.y = Mathf.Lerp(0.8f, 0.1f, u) + Mathf.Sin(u * Mathf.PI) * 2.6f;
                 transform.position = pos;
                 if (_renderer != null) _renderer.transform.Rotate(Vector3.right, 380f * dt);
 
                 if (_remainingLife <= 0f)
                 {
-                    _onSpawnZone?.Invoke(_targetPos, _zoneRadius, _zoneTickDmg, _zoneDuration, _evolved);
-                    if (FeelAndVfxManager.Instance != null)
+                    if (_mode == ProjectileMode.LobbedWine)
                     {
-                        FeelAndVfxManager.Instance.PlayBurst(_targetPos + Vector3.up * 0.25f, _evolved ? Palette.AccentHellfire : Palette.AccentWine, 12);
-                        FeelAndVfxManager.Instance.PlayShockwaveRing(_targetPos, 0.6f, _zoneRadius * 1.9f, _evolved ? Palette.AccentHellfire : Palette.AccentWine, Palette.VfxCoreWhite, 0.24f);
+                        _onSpawnZone?.Invoke(_targetPos, _zoneRadius, _zoneTickDmg, _zoneDuration, _evolved);
+                        if (FeelAndVfxManager.Instance != null)
+                        {
+                            FeelAndVfxManager.Instance.PlayBurst(_targetPos + Vector3.up * 0.25f, _evolved ? Palette.AccentHellfire : Palette.AccentWine, 12);
+                            FeelAndVfxManager.Instance.PlayShockwaveRing(_targetPos, 0.6f, _zoneRadius * 1.9f, _evolved ? Palette.AccentHellfire : Palette.AccentWine, Palette.VfxCoreWhite, 0.24f);
+                        }
+                    }
+                    else
+                    {
+                        _onAppleExplode?.Invoke(_targetPos, _zoneRadius, _damage, _evolved);
                     }
                     _onRelease?.Invoke(this);
                 }
@@ -209,6 +266,7 @@ namespace RedHoodSurvivor
             var wolves = EnemyManager.Instance.ActiveWolves;
             Vector3 pos = transform.position;
             pos.y = 0f;
+            var combat = AutoAttackController.ActiveInstance;
 
             for (int i = wolves.Count - 1; i >= 0; i--)
             {
@@ -222,9 +280,23 @@ namespace RedHoodSurvivor
                 if ((wp - pos).sqrMagnitude <= r * r)
                 {
                     _hitWolves.Add(w);
-                    w.ApplyDamage(_damage, _dir, _knockback);
+                    float finalDmg = combat != null ? combat.ComputeFinalHitDamage(w, _damage) : _damage;
+                    w.ApplyDamage(finalDmg, _dir, _knockback);
+                    combat?.TryProcChainLightning(w, finalDmg);
 
-                    if (_mode == ProjectileMode.RicochetBasket)
+                    if (_mode == ProjectileMode.SilverDagger)
+                    {
+                        if (_pierceLeft > 0)
+                        {
+                            _pierceLeft--;
+                        }
+                        else
+                        {
+                            _onRelease?.Invoke(this);
+                            return;
+                        }
+                    }
+                    else if (_mode == ProjectileMode.RicochetBasket)
                     {
                         if (_evolved)
                         {

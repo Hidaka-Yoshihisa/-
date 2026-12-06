@@ -5,7 +5,7 @@ namespace RedHoodSurvivor
 {
     public enum UpgradeKind
     {
-        // 8 Weapons
+        // 11 Weapons
         WeaponPunch,
         WeaponSpinKick,
         WeaponKiWave,
@@ -14,8 +14,11 @@ namespace RedHoodSurvivor
         WeaponWine,
         WeaponBasket,
         WeaponHoodSweep,
+        WeaponSilverDagger,
+        WeaponAppleBomb,
+        WeaponRoseThorns,
 
-        // 8 Passives
+        // 11 Passives
         PassiveMight,
         PassiveAgility,
         PassiveMikiri,
@@ -23,7 +26,25 @@ namespace RedHoodSurvivor
         PassiveHaste,
         PassiveArea,
         PassiveArmor,
-        PassiveMagnet
+        PassiveMagnet,
+        PassiveCrit,
+        PassiveBlast,
+        PassiveThorns
+    }
+
+    /// <summary>
+    /// Chest-exclusive relics: NEVER offered in normal Level-Up choices, ONLY dropped from Granny's Chests!
+    /// </summary>
+    public enum RelicKind
+    {
+        RelicTwinEcho = 0,
+        RelicMikiriReset = 1,
+        RelicExecutioner = 2,
+        RelicCrimsonVamp = 3,
+        RelicChainLightning = 4,
+        RelicGiantSlayer = 5,
+        RelicFateDice = 6,
+        RelicMoonCloak = 7
     }
 
     public sealed class UpgradeMeta
@@ -39,8 +60,18 @@ namespace RedHoodSurvivor
         public string EvolvedDesc;
     }
 
+    public sealed class RelicMeta
+    {
+        public RelicKind Kind;
+        public string Name;
+        public string ShortTag;
+        public string SummaryLine;
+        public string Description;
+        public Color Accent;
+    }
+
     /// <summary>
-    /// Central catalog for all 8 weapons, 8 passives, and 8 evolution recipes.
+    /// Central catalog for all 11 weapons, 11 passives, 11 weapon evolutions, and 8 chest-exclusive relics.
     /// </summary>
     public static class WeaponDatabase
     {
@@ -58,7 +89,10 @@ namespace RedHoodSurvivor
             UpgradeKind.WeaponBaguette,
             UpgradeKind.WeaponWine,
             UpgradeKind.WeaponBasket,
-            UpgradeKind.WeaponHoodSweep
+            UpgradeKind.WeaponHoodSweep,
+            UpgradeKind.WeaponSilverDagger,
+            UpgradeKind.WeaponAppleBomb,
+            UpgradeKind.WeaponRoseThorns
         };
 
         public static readonly UpgradeKind[] AllPassives =
@@ -70,12 +104,91 @@ namespace RedHoodSurvivor
             UpgradeKind.PassiveHaste,
             UpgradeKind.PassiveArea,
             UpgradeKind.PassiveArmor,
-            UpgradeKind.PassiveMagnet
+            UpgradeKind.PassiveMagnet,
+            UpgradeKind.PassiveCrit,
+            UpgradeKind.PassiveBlast,
+            UpgradeKind.PassiveThorns
+        };
+
+        public static readonly RelicMeta[] AllRelics =
+        {
+            new RelicMeta
+            {
+                Kind = RelicKind.RelicTwinEcho,
+                Name = "双狼のこだま鈴",
+                ShortTag = "双狼鈴",
+                SummaryLine = "【宝箱限定レリック】 全武器の発射数・連撃数 +1",
+                Description = "すべての射撃・投擲・連打・周回武器の同時発射数が常時 +1 される！",
+                Accent = Palette.AccentEvoGold
+            },
+            new RelicMeta
+            {
+                Kind = RelicKind.RelicMikiriReset,
+                Name = "見切りの緋色懐中時計",
+                ShortTag = "緋時計",
+                SummaryLine = "【宝箱限定レリック】 見切り時に全クールタイム即時解消 ＆ HP回復",
+                Description = "「見切りカウンター」成功時、全武器が即座に再発動し HP が 10 回復する！",
+                Accent = Palette.AccentMikiri
+            },
+            new RelicMeta
+            {
+                Kind = RelicKind.RelicExecutioner,
+                Name = "銀狼の処刑牙",
+                ShortTag = "処刑牙",
+                SummaryLine = "【宝箱限定レリック】 瀕死の敵を即処刑 ＆ 爆風発生",
+                Description = "ボス以外の敵の残りHPが 20% 以下になった瞬間、即座に処刑して周囲に衝撃波を放つ！",
+                Accent = Palette.AccentDanger
+            },
+            new RelicMeta
+            {
+                Kind = RelicKind.RelicCrimsonVamp,
+                Name = "赤ずきんの吸血ブローチ",
+                ShortTag = "吸血飾",
+                SummaryLine = "【宝箱限定レリック】 撃破吸収回復 ＆ 覚醒時間 +4秒",
+                Description = "敵を 10 体撃破するたびに HP が 6 回復し、さらに覚醒持続時間が +4秒 伸びる！",
+                Accent = Palette.RedHoodPrimary
+            },
+            new RelicMeta
+            {
+                Kind = RelicKind.RelicChainLightning,
+                Name = "紫電の狩人紋章",
+                ShortTag = "紫電紋",
+                SummaryLine = "【宝箱限定レリック】 攻撃ヒット時に連鎖雷撃が発生",
+                Description = "攻撃ヒット時 28% の確率で周囲の敵 3 体に紫電が連鎖し追加ダメージを与える！",
+                Accent = Palette.AccentHellfire
+            },
+            new RelicMeta
+            {
+                Kind = RelicKind.RelicGiantSlayer,
+                Name = "大狼狩りの銀弾",
+                ShortTag = "銀弾",
+                SummaryLine = "【宝箱限定レリック】 エリート・ボス特攻 +45% ＆ 被ダメ軽減",
+                Description = "重装・呪術・黄金・中ボス・大ボスへのダメージ +45%、受けるダメージ -12%！",
+                Accent = Palette.AccentAura
+            },
+            new RelicMeta
+            {
+                Kind = RelicKind.RelicFateDice,
+                Name = "運命の黄金ダイス",
+                ShortTag = "金賽",
+                SummaryLine = "【宝箱限定レリック】 リロール権 +3 ＆ XP +25% ＆ 会心 +15%",
+                Description = "即座にリロール回数が +3 増え、獲得経験値 +25%・クリティカル率 +15%！",
+                Accent = Palette.AccentXP
+            },
+            new RelicMeta
+            {
+                Kind = RelicKind.RelicMoonCloak,
+                Name = "満月の疾風マント",
+                ShortTag = "疾風衣",
+                SummaryLine = "【宝箱限定レリック】 移動 +18%・攻撃速度 +16%・見切り拡大",
+                Description = "移動速度 +18%、全武器クールタイム -16%、見切り判定範囲 +35%！",
+                Accent = Palette.AccentWind
+            }
         };
 
         private static readonly Dictionary<UpgradeKind, UpgradeMeta> _metas = new Dictionary<UpgradeKind, UpgradeMeta>
         {
-            // Weapons
+            // Weapons (11)
             [UpgradeKind.WeaponPunch] = new UpgradeMeta
             {
                 Kind = UpgradeKind.WeaponPunch, IsWeapon = true,
@@ -84,7 +197,7 @@ namespace RedHoodSurvivor
                 Accent = Palette.RedHoodPrimary,
                 SynergyPartner = UpgradeKind.PassiveHaste,
                 EvolvedName = "流星・千烈拳",
-                EvolvedDesc = "5方向の流星連打が連鎖爆発を起こす！"
+                EvolvedDesc = "多方向の流星連打が連鎖爆発を起こす！"
             },
             [UpgradeKind.WeaponSpinKick] = new UpgradeMeta
             {
@@ -134,7 +247,7 @@ namespace RedHoodSurvivor
                 Accent = Palette.AccentWine,
                 SynergyPartner = UpgradeKind.PassiveArea,
                 EvolvedName = "特濃ヴィンテージ地獄炎",
-                EvolvedDesc = "3つの紫炎エリアが敵を焼き続ける！"
+                EvolvedDesc = "複数の紫炎エリアが敵を焼き続ける！"
             },
             [UpgradeKind.WeaponBasket] = new UpgradeMeta
             {
@@ -154,10 +267,40 @@ namespace RedHoodSurvivor
                 Accent = Palette.AccentDanger,
                 SynergyPartner = UpgradeKind.PassiveMikiri,
                 EvolvedName = "深紅の舞・八岐頭巾",
-                EvolvedDesc = "8条の深紅の刃が周囲の敵を切り刻む！"
+                EvolvedDesc = "深紅の多連刃が周囲の敵を切り刻む！"
+            },
+            [UpgradeKind.WeaponSilverDagger] = new UpgradeMeta
+            {
+                Kind = UpgradeKind.WeaponSilverDagger, IsWeapon = true,
+                Name = "銀の狩人ナイフ", ShortTag = "銀刃",
+                Description = "強敵を狙い扇状に高速の銀ナイフを連射",
+                Accent = Palette.WolfSecondary,
+                SynergyPartner = UpgradeKind.PassiveCrit,
+                EvolvedName = "月光の千本刃",
+                EvolvedDesc = "全方位へ貫通する月光刃の嵐を絶え間なく放つ！"
+            },
+            [UpgradeKind.WeaponAppleBomb] = new UpgradeMeta
+            {
+                Kind = UpgradeKind.WeaponAppleBomb, IsWeapon = true,
+                Name = "紅林檎ボム", ShortTag = "林檎爆",
+                Description = "敵の密集地へ爆発する赤い林檎爆弾を投擲",
+                Accent = Palette.RedHoodPrimary,
+                SynergyPartner = UpgradeKind.PassiveBlast,
+                EvolvedName = "禁断の黄金林檎ノヴァ",
+                EvolvedDesc = "大爆発と連鎖衝撃波で群れごと吹き飛ばす！"
+            },
+            [UpgradeKind.WeaponRoseThorns] = new UpgradeMeta
+            {
+                Kind = UpgradeKind.WeaponRoseThorns, IsWeapon = true,
+                Name = "茨の紅薔薇リング", ShortTag = "薔薇輪",
+                Description = "赤ずきんの周囲を回転し続ける紅薔薇の刃",
+                Accent = Palette.AccentHellfire,
+                SynergyPartner = UpgradeKind.PassiveThorns,
+                EvolvedName = "深紅の薔薇嵐・ロンド",
+                EvolvedDesc = "二重反転する8枚の紅薔薇刃が近づく敵を粉砕！"
             },
 
-            // Passives
+            // Passives (11)
             [UpgradeKind.PassiveMight] = new UpgradeMeta
             {
                 Kind = UpgradeKind.PassiveMight, IsWeapon = false,
@@ -170,7 +313,7 @@ namespace RedHoodSurvivor
             {
                 Kind = UpgradeKind.PassiveAgility, IsWeapon = false,
                 Name = "森駆けの俊足", ShortTag = "俊足",
-                Description = "移動速度 +12%",
+                Description = "移動速度 +11%",
                 Accent = Palette.AccentHeal,
                 SynergyPartner = UpgradeKind.WeaponSpinKick
             },
@@ -210,7 +353,7 @@ namespace RedHoodSurvivor
             {
                 Kind = UpgradeKind.PassiveArmor, IsWeapon = false,
                 Name = "頑丈な頭巾", ShortTag = "頑丈",
-                Description = "最大HP +20、回復 +20、被ダメ -8%",
+                Description = "最大HP +22、即時回復 +22、被ダメ -8%",
                 Accent = Palette.BossBonnet,
                 SynergyPartner = UpgradeKind.WeaponAura
             },
@@ -221,12 +364,45 @@ namespace RedHoodSurvivor
                 Description = "経験値ジェム回収範囲 +28%",
                 Accent = Palette.AccentEvoGold,
                 SynergyPartner = UpgradeKind.WeaponBasket
+            },
+            [UpgradeKind.PassiveCrit] = new UpgradeMeta
+            {
+                Kind = UpgradeKind.PassiveCrit, IsWeapon = false,
+                Name = "狩人の急所突き", ShortTag = "会心",
+                Description = "クリティカル率 +12%（会心時ダメージ 2.0倍）",
+                Accent = Palette.WolfSecondary,
+                SynergyPartner = UpgradeKind.WeaponSilverDagger
+            },
+            [UpgradeKind.PassiveBlast] = new UpgradeMeta
+            {
+                Kind = UpgradeKind.PassiveBlast, IsWeapon = false,
+                Name = "紅の爆裂弾帯", ShortTag = "弾帯",
+                Description = "ノックバック +16% ＆ Lv3/Lv5で発射数 +1",
+                Accent = Palette.AccentDanger,
+                SynergyPartner = UpgradeKind.WeaponAppleBomb
+            },
+            [UpgradeKind.PassiveThorns] = new UpgradeMeta
+            {
+                Kind = UpgradeKind.PassiveThorns, IsWeapon = false,
+                Name = "薔薇の再生衣", ShortTag = "再生棘",
+                Description = "毎秒HP回復 +1.6 ＆ 接触した敵へ棘反撃",
+                Accent = Palette.AccentHeal,
+                SynergyPartner = UpgradeKind.WeaponRoseThorns
             }
         };
 
         public static UpgradeMeta Get(UpgradeKind kind)
         {
             return _metas[kind];
+        }
+
+        public static RelicMeta GetRelic(RelicKind kind)
+        {
+            for (int i = 0; i < AllRelics.Length; i++)
+            {
+                if (AllRelics[i].Kind == kind) return AllRelics[i];
+            }
+            return AllRelics[0];
         }
 
         public static IEnumerable<UpgradeMeta> AllMetas()

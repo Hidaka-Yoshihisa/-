@@ -8,10 +8,10 @@ namespace RedHoodSurvivor
     /// </summary>
     public class GrazeCounterSystem : MonoBehaviour
     {
-        public float BaseGrazeBand = 0.90f;
-        public float CounterBlastRadius = 5.5f;
-        public float CounterBaseDamage = 42f;
-        public float CooldownSeconds = 0.85f;
+        public float BaseGrazeBand = 1.10f;
+        public float CounterBlastRadius = 5.8f;
+        public float CounterBaseDamage = 48f;
+        public float CooldownSeconds = 0.78f;
 
         private float _cooldownTimer;
         private RedHoodController _player;
@@ -96,9 +96,16 @@ namespace RedHoodSurvivor
                     if (delta.sqrMagnitude <= CounterBlastRadius * CounterBlastRadius)
                     {
                         Vector3 push = delta.sqrMagnitude > 0.001f ? delta.normalized : Vector3.forward;
-                        w.ApplyDamage(dmg, push, 16f);
+                        float finalDmg = _combat != null ? _combat.ComputeFinalHitDamage(w, dmg) : dmg;
+                        w.ApplyDamage(finalDmg, push, 16f);
                     }
                 }
+            }
+
+            if (_combat != null && _combat.HasRelic(RelicKind.RelicMikiriReset))
+            {
+                _combat.ResetAllWeaponCooldowns();
+                if (_player != null) _player.Heal(10f);
             }
 
             if (_animator != null) _animator.TriggerPop(1.32f, 0.18f);

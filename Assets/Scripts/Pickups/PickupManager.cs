@@ -11,7 +11,7 @@ namespace RedHoodSurvivor
     {
         public static PickupManager Instance { get; private set; }
 
-        public float MagnetRadius = 3.4f;
+        public float MagnetRadius = 4.6f;
 
         private ObjectPool<XpGem> _pool;
         private readonly List<XpGem> _active = new List<XpGem>();
@@ -38,8 +38,8 @@ namespace RedHoodSurvivor
                 actionOnRelease: g => g.gameObject.SetActive(false),
                 actionOnDestroy: g => { if (g != null) Destroy(g.gameObject); },
                 collectionCheck: false,
-                defaultCapacity: 32,
-                maxSize: 160
+                defaultCapacity: 64,
+                maxSize: 360
             );
         }
 

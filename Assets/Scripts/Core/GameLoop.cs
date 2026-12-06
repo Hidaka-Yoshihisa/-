@@ -8,6 +8,8 @@ namespace RedHoodSurvivor
     public sealed class UpgradeOption
     {
         public UpgradeKind Kind;
+        public bool IsWeapon;
+        public bool IsOwned;
         public string Title;
         public string Subtitle;
         public string SynergyHint;
@@ -19,6 +21,7 @@ namespace RedHoodSurvivor
     public sealed class ChestRewardResult
     {
         public bool IsEvolution;
+        public bool IsRelic;
         public string Heading;
         public string Title;
         public string RecipeLine;
@@ -27,8 +30,8 @@ namespace RedHoodSurvivor
     }
 
     /// <summary>
-    /// Single owner of the active run state, progression numbers, timers, and TimeScale.
-    /// Other floors (UI shell, feel, audio, live services) subscribe to StateChanged.
+    /// Single owner of the active run state, difficulty mode, opening weapon pick,
+    /// reroll charges, level-up choices, chest relic rewards, and high-score calculation.
     /// </summary>
     public class GameLoop : MonoBehaviour
     {
@@ -37,10 +40,11 @@ namespace RedHoodSurvivor
         [Header("Run Targets (Live-Tunable)")]
         public float TargetRunSeconds = 180f;
         public float MidBossSpawnSeconds = 45f;
-        public float XpBaseRequirement = 24f;
-        public float XpGrowthPerLevel = 12f;
+        public float XpBaseRequirement = 22f;
+        public float XpGrowthPerLevel = 15f;
 
         public RunState State { get; private set; } = RunState.Title;
+        public DifficultyMode ActiveDifficulty { get; private set; } = DifficultyMode.Normal;
         public float ElapsedSeconds { get; private set; }
         public int Level { get; private set; } = 1;
         public float CurrentXp { get; private set; }
@@ -55,8 +59,11 @@ namespace RedHoodSurvivor
         public float BossHpRatio { get; private set; }
         public string ActiveBossName { get; private set; } = "";
         public ChestRewardResult LastChestReward { get; private set; }
-        public int LastRunPeltsEarned { get; private set; }
-        public MetaBonuses ActiveMetaBonuses { get; private set; } = MetaBonuses.Default;
+
+        public int RerollsRemaining { get; private set; } = MetaProgressionDatabase.BaseStartingRerolls;
+        public bool IsOpeningWeaponChoice { get; private set; }
+        public int LastRunScore { get; private set; }
+        public bool LastRunWasNewBestScore { get; private set; }
 
         public float HitStopRemaining { get; private set; }
 
@@ -65,6 +72,7 @@ namespace RedHoodSurvivor
 
         public event Action<RunState> StateChanged;
         public event Action<int> LevelUpTriggered;
+        public event Action ChoicesChanged;
         public event Action<ChestRewardResult> ChestOpened;
         public event Action<float, float> XpChanged;
         public event Action<int, int> StatsChanged;
@@ -118,7 +126,7 @@ namespace RedHoodSurvivor
             NextLevelXp = XpBaseRequirement;
             KillCount = 0;
             MikiriCount = 0;
-            SpiritGauge = 0f;
+            SpiritGauge = 20f;
             IsAwakened = false;
             AwakeningTimeRemaining = 0f;
             BossSpawned = false;
@@ -126,6 +134,10 @@ namespace RedHoodSurvivor
             ActiveBossName = "";
             LastChestReward = null;
             HitStopRemaining = 0f;
+            RerollsRemaining = MetaProgressionDatabase.BaseStartingRerolls;
+            IsOpeningWeaponChoice = false;
+            LastRunScore = 0;
+            LastRunWasNewBestScore = false;
         }
 
         void Update()
@@ -177,29 +189,49 @@ namespace RedHoodSurvivor
         {
             if (State != RunState.Title && State != RunState.Hub) return;
 
-            ActiveMetaBonuses = LiveServicesBootstrap.Instance != null
-                ? MetaProgressionDatabase.ComputeBonuses(LiveServicesBootstrap.Instance.Progress)
-                : MetaBonuses.Default;
+            ActiveDifficulty = LiveServicesBootstrap.Instance != null && LiveServicesBootstrap.Instance.Progress != null
+                ? LiveServicesBootstrap.Instance.Progress.GetSelectedDifficulty()
+                : DifficultyMode.Normal;
 
             ResetCounters();
-            SpiritGauge = Mathf.Clamp(ActiveMetaBonuses.StartingSpirit, 0f, 95f);
 
             var player = FindAnyObjectByType<RedHoodController>();
             if (player != null)
             {
-                player.ApplyMetaBonuses(ActiveMetaBonuses);
+                player.ResetForRun();
                 player.transform.rotation = Quaternion.identity;
             }
+
             var combat = FindAnyObjectByType<AutoAttackController>();
             if (combat != null)
             {
-                combat.ApplyMetaLoadout(ActiveMetaBonuses);
+                combat.ResetForNewRun();
             }
 
-            SetState(RunState.Playing);
             XpChanged?.Invoke(CurrentXp, NextLevelXp);
             StatsChanged?.Invoke(KillCount, MikiriCount);
             SpiritChanged?.Invoke(SpiritGauge, IsAwakened);
+
+            IsOpeningWeaponChoice = true;
+            BuildUpgradeChoices(weaponsOnly: true, excludeCurrent: false);
+            SetState(RunState.LevelUp);
+            ChoicesChanged?.Invoke();
+        }
+
+        public void GrantBonusRerolls(int amount)
+        {
+            if (amount <= 0) return;
+            RerollsRemaining += amount;
+            ChoicesChanged?.Invoke();
+        }
+
+        public bool TryRerollChoices()
+        {
+            if (State != RunState.LevelUp || RerollsRemaining <= 0) return false;
+            RerollsRemaining--;
+            BuildUpgradeChoices(weaponsOnly: IsOpeningWeaponChoice, excludeCurrent: true);
+            ChoicesChanged?.Invoke();
+            return true;
         }
 
         public void TogglePause()
@@ -217,25 +249,30 @@ namespace RedHoodSurvivor
         public void AddXp(float amount)
         {
             if (State != RunState.Playing) return;
-            CurrentXp += amount * ActiveMetaBonuses.XpGainMult;
+            float xpMult = AutoAttackController.ActiveInstance != null
+                ? AutoAttackController.ActiveInstance.XpGainMultiplier
+                : 1f;
+            CurrentXp += amount * xpMult;
+
             while (CurrentXp >= NextLevelXp)
             {
                 CurrentXp -= NextLevelXp;
                 Level++;
-                NextLevelXp = XpBaseRequirement + (Level - 1) * XpGrowthPerLevel;
-                BuildUpgradeChoices();
+                NextLevelXp = XpBaseRequirement + (Level - 1) * XpGrowthPerLevel + Mathf.Max(0, Level - 8) * 3f;
+                IsOpeningWeaponChoice = false;
+                BuildUpgradeChoices(weaponsOnly: false, excludeCurrent: false);
                 if (_currentChoices.Count > 0)
                 {
                     SetState(RunState.LevelUp);
                     LevelUpTriggered?.Invoke(Level);
+                    ChoicesChanged?.Invoke();
                     break;
                 }
                 else
                 {
-                    // All equipped slots maxed: bonus heal & spirit
                     var player = FindAnyObjectByType<RedHoodController>();
-                    if (player != null) player.Heal(15f);
-                    AddSpirit(20f);
+                    if (player != null) player.Heal(18f);
+                    AddSpirit(22f);
                 }
             }
             XpChanged?.Invoke(CurrentXp, NextLevelXp);
@@ -246,10 +283,12 @@ namespace RedHoodSurvivor
             if (State != RunState.Playing) return;
             CurrentXp = 0f;
             Level++;
-            NextLevelXp = XpBaseRequirement + (Level - 1) * XpGrowthPerLevel;
-            BuildUpgradeChoices();
+            NextLevelXp = XpBaseRequirement + (Level - 1) * XpGrowthPerLevel + Mathf.Max(0, Level - 8) * 3f;
+            IsOpeningWeaponChoice = false;
+            BuildUpgradeChoices(weaponsOnly: false, excludeCurrent: false);
             SetState(RunState.LevelUp);
             LevelUpTriggered?.Invoke(Level);
+            ChoicesChanged?.Invoke();
             XpChanged?.Invoke(CurrentXp, NextLevelXp);
         }
 
@@ -265,6 +304,7 @@ namespace RedHoodSurvivor
                 combat.ApplyUpgrade(choice.Kind);
             }
 
+            IsOpeningWeaponChoice = false;
             SetState(RunState.Playing);
         }
 
@@ -282,48 +322,74 @@ namespace RedHoodSurvivor
                 LastChestReward = new ChestRewardResult
                 {
                     IsEvolution = true,
+                    IsRelic = false,
                     Heading = "武器進化！",
                     Title = meta.EvolvedName,
                     RecipeLine = $"{meta.Name} (LV {WeaponDatabase.MaxWeaponLevel})  ＋  {partner.Name}",
                     Description = meta.EvolvedDesc,
                     Accent = Palette.AccentEvoGold
                 };
+                if (player != null) player.Heal(25f);
                 if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayEvolutionFanfare();
             }
             else
             {
-                UpgradeKind? bonus = FindBonusChestUpgrade(combat);
-                if (bonus.HasValue && combat != null)
+                RelicMeta relic = combat != null ? combat.TryGrantRandomChestRelic() : null;
+                if (relic != null)
                 {
-                    combat.ApplyUpgrade(bonus.Value);
-                    var meta = WeaponDatabase.Get(bonus.Value);
-                    int lv = combat.GetLevel(bonus.Value);
                     LastChestReward = new ChestRewardResult
                     {
                         IsEvolution = false,
-                        Heading = "おばあちゃんの宝箱！",
-                        Title = $"{meta.Name} (LV {lv})",
-                        RecipeLine = "ボーナス強化  ＋  HP30回復 ＆ 闘気+30%",
-                        Description = meta.Description,
-                        Accent = Palette.AccentChest
+                        IsRelic = true,
+                        Heading = "おばあちゃんの秘宝！（宝箱限定）",
+                        Title = relic.Name,
+                        RecipeLine = relic.SummaryLine,
+                        Description = relic.Description,
+                        Accent = relic.Accent
                     };
+                    if (player != null) player.Heal(25f);
+                    AddSpirit(25f);
+                    if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayEvolutionFanfare();
                 }
                 else
                 {
-                    LastChestReward = new ChestRewardResult
+                    UpgradeKind? bonus = FindBonusChestUpgrade(combat);
+                    if (bonus.HasValue && combat != null)
                     {
-                        IsEvolution = false,
-                        Heading = "おばあちゃんの宝箱！",
-                        Title = "戦闘民族の満腹ごちそう",
-                        RecipeLine = "全装備MAX  ＋  大幅回復 ＆ 闘気上昇",
-                        Description = "おばあちゃん特製のごちそうでHPが回復し闘気がみなぎる！",
-                        Accent = Palette.AccentHeal
-                    };
+                        combat.ApplyUpgrade(bonus.Value);
+                        var meta = WeaponDatabase.Get(bonus.Value);
+                        int lv = combat.GetLevel(bonus.Value);
+                        LastChestReward = new ChestRewardResult
+                        {
+                            IsEvolution = false,
+                            IsRelic = false,
+                            Heading = "おばあちゃんの宝箱！",
+                            Title = $"{meta.Name} (LV {lv})",
+                            RecipeLine = "ボーナス強化  ＋  HP35回復 ＆ 闘気+35%",
+                            Description = meta.Description,
+                            Accent = Palette.AccentChest
+                        };
+                        if (player != null) player.Heal(35f);
+                        AddSpirit(35f);
+                    }
+                    else
+                    {
+                        GrantBonusRerolls(1);
+                        LastChestReward = new ChestRewardResult
+                        {
+                            IsEvolution = false,
+                            IsRelic = false,
+                            Heading = "おばあちゃんの宝箱！",
+                            Title = "戦闘民族の満腹ごちそう",
+                            RecipeLine = "全秘宝＆装備制覇  ＋  HP50回復 ＆ 闘気+50%",
+                            Description = "おばあちゃん特製のごちそうでHPが大きく回復し闘気がみなぎる！",
+                            Accent = Palette.AccentHeal
+                        };
+                        if (player != null) player.Heal(50f);
+                        AddSpirit(50f);
+                    }
+                    if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayMilestone();
                 }
-
-                if (player != null) player.Heal(30f);
-                AddSpirit(30f);
-                if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayMilestone();
             }
 
             SetState(RunState.ChestReward);
@@ -355,6 +421,7 @@ namespace RedHoodSurvivor
         public void RegisterKill(float spiritGain = 4f)
         {
             KillCount++;
+            AutoAttackController.ActiveInstance?.OnEnemyKilledForRelics();
             StatsChanged?.Invoke(KillCount, MikiriCount);
             AddSpirit(spiritGain);
         }
@@ -369,8 +436,8 @@ namespace RedHoodSurvivor
         public void AddSpirit(float amount)
         {
             if (State != RunState.Playing || IsAwakened) return;
-            float spiritMult = 1f;
-            var combat = FindAnyObjectByType<AutoAttackController>();
+            float spiritMult = 1.20f;
+            var combat = AutoAttackController.ActiveInstance;
             if (combat != null) spiritMult = combat.SpiritGainMultiplier;
 
             SpiritGauge = Mathf.Clamp(SpiritGauge + amount * spiritMult, 0f, 100f);
@@ -396,7 +463,7 @@ namespace RedHoodSurvivor
         {
             if (State == RunState.Playing || State == RunState.LevelUp || State == RunState.ChestReward || State == RunState.Paused)
             {
-                LastRunPeltsEarned = MetaProgressionDatabase.CalculateRunPelts(KillCount, MikiriCount, Level, true, ActiveMetaBonuses.PeltGainMult);
+                FinalizeRunScore(won: true);
                 SetState(RunState.Won);
             }
         }
@@ -405,9 +472,21 @@ namespace RedHoodSurvivor
         {
             if (State == RunState.Playing || State == RunState.LevelUp || State == RunState.ChestReward || State == RunState.Paused)
             {
-                LastRunPeltsEarned = MetaProgressionDatabase.CalculateRunPelts(KillCount, MikiriCount, Level, false, ActiveMetaBonuses.PeltGainMult);
+                FinalizeRunScore(won: false);
                 SetState(RunState.Lost);
             }
+        }
+
+        void FinalizeRunScore(bool won)
+        {
+            int relics = AutoAttackController.ActiveInstance != null
+                ? AutoAttackController.ActiveInstance.OwnedRelicCount
+                : 0;
+            int prevBest = LiveServicesBootstrap.Instance != null && LiveServicesBootstrap.Instance.Progress != null
+                ? LiveServicesBootstrap.Instance.Progress.bestScore
+                : 0;
+            LastRunScore = MetaProgressionDatabase.CalculateRunScore(KillCount, MikiriCount, Level, relics, won, ActiveDifficulty);
+            LastRunWasNewBestScore = LastRunScore > prevBest;
         }
 
         public void ReturnToHub()
@@ -455,20 +534,34 @@ namespace RedHoodSurvivor
             }
         }
 
-        void BuildUpgradeChoices()
+        void BuildUpgradeChoices(bool weaponsOnly = false, bool excludeCurrent = false)
         {
+            HashSet<UpgradeKind> excluded = null;
+            if (excludeCurrent && _currentChoices.Count > 0)
+            {
+                excluded = new HashSet<UpgradeKind>();
+                for (int i = 0; i < _currentChoices.Count; i++)
+                {
+                    excluded.Add(_currentChoices[i].Kind);
+                }
+            }
+
             _currentChoices.Clear();
             var combat = FindAnyObjectByType<AutoAttackController>();
-            int ownedWeapons = combat != null ? combat.GetOwnedWeaponCount() : 2;
+            int ownedWeapons = combat != null ? combat.GetOwnedWeaponCount() : 0;
             int ownedPassives = combat != null ? combat.GetOwnedPassiveCount() : 0;
 
-            var pool = new List<UpgradeOption>();
+            var freshPool = new List<UpgradeOption>();
+            var fallbackPool = new List<UpgradeOption>();
+
             foreach (var meta in WeaponDatabase.AllMetas())
             {
+                if (weaponsOnly && !meta.IsWeapon) continue;
+
                 int lv = combat != null ? combat.GetLevel(meta.Kind) : 0;
                 int max = meta.IsWeapon ? WeaponDatabase.MaxWeaponLevel : WeaponDatabase.MaxPassiveLevel;
                 if (lv >= max) continue;
-                if (lv == 0)
+                if (!weaponsOnly && lv == 0)
                 {
                     if (meta.IsWeapon && ownedWeapons >= WeaponDatabase.MaxWeaponSlots) continue;
                     if (!meta.IsWeapon && ownedPassives >= WeaponDatabase.MaxPassiveSlots) continue;
@@ -476,24 +569,48 @@ namespace RedHoodSurvivor
 
                 var partner = WeaponDatabase.Get(meta.SynergyPartner);
                 bool hasPartner = combat != null && combat.GetLevel(meta.SynergyPartner) > 0;
-                string hint = hasPartner
-                    ? $"シナジー！（＋ {partner.Name}）"
-                    : $"進化条件：＋ {partner.Name}";
+                string hint = weaponsOnly
+                    ? $"進化ペア：＋ {partner.Name}  →  {meta.EvolvedName}"
+                    : (hasPartner ? $"シナジー成立！（＋ {partner.Name}）" : $"進化条件：＋ {partner.Name}");
 
                 var opt = new UpgradeOption
                 {
                     Kind = meta.Kind,
+                    IsWeapon = meta.IsWeapon,
+                    IsOwned = lv > 0,
                     Title = meta.Name,
-                    Subtitle = lv == 0 ? $"新装備！ {meta.Description}" : meta.Description,
+                    Subtitle = meta.Description,
                     SynergyHint = hint,
                     IsSynergyMatch = hasPartner,
                     Accent = meta.Accent,
                     NextLevel = lv + 1
                 };
-                pool.Add(opt);
+
+                if (excluded != null && excluded.Contains(meta.Kind))
+                {
+                    fallbackPool.Add(opt);
+                }
+                else
+                {
+                    freshPool.Add(opt);
+                }
             }
 
-            // Shuffle with slight bias toward synergy matches
+            ShuffleAndPrioritize(freshPool, weaponsOnly, combat);
+            ShuffleAndPrioritize(fallbackPool, weaponsOnly, combat);
+
+            for (int i = 0; i < freshPool.Count && _currentChoices.Count < 3; i++)
+            {
+                _currentChoices.Add(freshPool[i]);
+            }
+            for (int i = 0; i < fallbackPool.Count && _currentChoices.Count < 3; i++)
+            {
+                _currentChoices.Add(fallbackPool[i]);
+            }
+        }
+
+        static void ShuffleAndPrioritize(List<UpgradeOption> pool, bool weaponsOnly, AutoAttackController combat)
+        {
             for (int i = pool.Count - 1; i > 0; i--)
             {
                 int j = UnityEngine.Random.Range(0, i + 1);
@@ -501,26 +618,25 @@ namespace RedHoodSurvivor
                 pool[i] = pool[j];
                 pool[j] = tmp;
             }
+
+            if (weaponsOnly || pool.Count <= 3) return;
+
             pool.Sort((a, b) =>
             {
-                int scoreA = a.IsSynergyMatch ? 1 : 0;
-                int scoreB = b.IsSynergyMatch ? 1 : 0;
+                int lvA = combat != null ? combat.GetLevel(a.Kind) : 0;
+                int lvB = combat != null ? combat.GetLevel(b.Kind) : 0;
+                int scoreA = (a.IsSynergyMatch ? 2 : 0) + (lvA > 0 ? 1 : 0);
+                int scoreB = (b.IsSynergyMatch ? 2 : 0) + (lvB > 0 ? 1 : 0);
                 return scoreB.CompareTo(scoreA);
             });
 
-            // Re-mix top 5 so synergy items still vary
-            int mixCap = Mathf.Min(5, pool.Count);
+            int mixCap = Mathf.Min(6, pool.Count);
             for (int i = mixCap - 1; i > 0; i--)
             {
                 int j = UnityEngine.Random.Range(0, i + 1);
                 var tmp = pool[i];
                 pool[i] = pool[j];
                 pool[j] = tmp;
-            }
-
-            for (int i = 0; i < 3 && i < pool.Count; i++)
-            {
-                _currentChoices.Add(pool[i]);
             }
         }
     }

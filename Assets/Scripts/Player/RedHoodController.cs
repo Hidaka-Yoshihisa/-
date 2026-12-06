@@ -10,10 +10,10 @@ namespace RedHoodSurvivor
     [RequireComponent(typeof(Rigidbody), typeof(SphereCollider))]
     public class RedHoodController : MonoBehaviour
     {
-        [Header("Movement & Survivability")]
-        public float BaseMoveSpeed = 7.4f;
-        public float MaxHp = 100f;
-        public float ArenaRadius = 26.5f;
+        [Header("Movement & Survivability (Comfortable Baseline)")]
+        public float BaseMoveSpeed = 8.3f;
+        public float MaxHp = 130f;
+        public float ArenaRadius = 28.0f;
         public float DamageIframeSeconds = 0.45f;
 
         public float CurrentHp { get; private set; }
@@ -31,6 +31,7 @@ namespace RedHoodSurvivor
         public event System.Action<int> PickupCollected;
 
         private float _iframeTimer;
+        private float _regenAccum;
         private float _baseMaxHp;
         private RedHoodAnimator _animator;
         private AutoAttackController _combat;
@@ -53,11 +54,13 @@ namespace RedHoodSurvivor
             _combat = GetComponent<AutoAttackController>();
         }
 
-        public void ApplyMetaBonuses(MetaBonuses bonuses)
+        public void ResetForRun()
         {
-            MaxHp = _baseMaxHp + bonuses.MaxHpBonus;
+            MaxHp = _baseMaxHp;
             CurrentHp = MaxHp;
-            MoveSpeedMultiplier = bonuses.MoveSpeedMult;
+            MoveSpeedMultiplier = 1f;
+            _iframeTimer = 0f;
+            _regenAccum = 0f;
             HpChanged?.Invoke(CurrentHp, MaxHp);
         }
 
@@ -91,6 +94,17 @@ namespace RedHoodSurvivor
             if (_iframeTimer > 0f)
             {
                 _iframeTimer -= Time.deltaTime;
+            }
+
+            if (_combat != null && _combat.RegenPerSecond > 0.01f && CurrentHp < MaxHp)
+            {
+                _regenAccum += _combat.RegenPerSecond * Time.deltaTime;
+                if (_regenAccum >= 1f)
+                {
+                    float h = Mathf.Floor(_regenAccum);
+                    _regenAccum -= h;
+                    Heal(h);
+                }
             }
 
             Vector2 moveInput = ReadMoveInput();
@@ -180,8 +194,8 @@ namespace RedHoodSurvivor
 
         public void ApplyArmorUpgrade()
         {
-            MaxHp += 20f;
-            CurrentHp = Mathf.Min(MaxHp, CurrentHp + 20f);
+            MaxHp += 22f;
+            CurrentHp = Mathf.Min(MaxHp, CurrentHp + 22f);
             HpChanged?.Invoke(CurrentHp, MaxHp);
         }
 
