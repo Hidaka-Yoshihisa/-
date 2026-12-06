@@ -67,10 +67,21 @@ namespace RedHoodSurvivor
             }
         }
 
+        Vector3 ClampToArena(Vector3 pos)
+        {
+            pos.y = 0f;
+            float maxR = (_player != null ? _player.ArenaRadius : 28.0f) - 1.0f;
+            if (pos.sqrMagnitude > maxR * maxR)
+            {
+                pos = pos.normalized * maxR;
+            }
+            return pos;
+        }
+
         public XpGem SpawnXpGem(Vector3 pos, int xp)
         {
             var g = _pool.Get();
-            pos.y = 0f;
+            pos = ClampToArena(pos);
             g.transform.position = pos;
             g.Setup(xp, false, ReleaseGem);
             _active.Add(g);
@@ -80,7 +91,7 @@ namespace RedHoodSurvivor
         public XpGem SpawnHealMeat(Vector3 pos)
         {
             var g = _pool.Get();
-            pos.y = 0f;
+            pos = ClampToArena(pos);
             g.transform.position = pos;
             g.Setup(0, true, ReleaseGem);
             _active.Add(g);
@@ -89,7 +100,7 @@ namespace RedHoodSurvivor
 
         public GrannyChest SpawnGrannyChest(Vector3 pos)
         {
-            pos.y = 0f;
+            pos = ClampToArena(pos);
             var go = new GameObject("GrannyChest");
             go.transform.position = pos;
             var chest = go.AddComponent<GrannyChest>();

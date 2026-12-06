@@ -306,6 +306,12 @@ namespace RedHoodSurvivor
 
             IsOpeningWeaponChoice = false;
             SetState(RunState.Playing);
+
+            // Process chained level-ups immediately if surplus XP still exceeds NextLevelXp
+            if (CurrentXp >= NextLevelXp)
+            {
+                AddXp(0f);
+            }
         }
 
         public void OpenGrannyChest()

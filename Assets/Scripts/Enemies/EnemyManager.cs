@@ -29,6 +29,8 @@ namespace RedHoodSurvivor
         private int _treasureStage;
         private bool _alphaBossSpawned;
         private WolfEntity _activeBoss;
+        private static readonly System.Comparison<WolfEntity> CompareWolfX =
+            (a, b) => a.transform.position.x.CompareTo(b.transform.position.x);
 
         private static readonly float[] MidBossTimes = { 45f, 90f, 135f };
         private static readonly float[] MidBossHpScales = { 0.85f, 1.35f, 1.90f };
@@ -141,6 +143,11 @@ namespace RedHoodSurvivor
                 }
             }
 
+            if (_activeBoss == null || _activeBoss.IsDead || (_alphaBossSpawned && _activeBoss.Kind != WolfKind.AlphaBoss))
+            {
+                _activeBoss = FindBestActiveBoss();
+            }
+
             if (_activeBoss != null && !_activeBoss.IsDead)
             {
                 string title = _activeBoss.Kind == WolfKind.AlphaBoss
@@ -162,24 +169,40 @@ namespace RedHoodSurvivor
                 w.TickWolf(dt, _player);
             }
 
-            // Fast strided local crowd separation (handles 300+ wolves smoothly)
+            // 1D X-axis Sweep-and-Prune crowd separation (zero-GC, handles 300+ wolves across waves)
             int total = _activeWolves.Count;
-            for (int i = 0; i < total; i++)
+            if (total > 1)
             {
-                var a = _activeWolves[i];
-                for (int j = i + 1; j < total && j < i + 8; j++)
+                _activeWolves.Sort(CompareWolfX);
+                float maxArenaR = (_player != null ? _player.ArenaRadius : 28.0f) - 0.3f;
+                float maxArenaRSq = maxArenaR * maxArenaR;
+                for (int i = 0; i < total; i++)
                 {
-                    var b = _activeWolves[j];
-                    Vector3 diffVec = a.transform.position - b.transform.position;
-                    diffVec.y = 0f;
-                    float minD = (a.HitRadius + b.HitRadius) * 0.70f;
-                    float sq = diffVec.sqrMagnitude;
-                    if (sq > 0.0001f && sq < minD * minD)
+                    var a = _activeWolves[i];
+                    Vector3 posA = a.transform.position;
+                    float maxPairD = (a.HitRadius + 1.85f) * 0.72f;
+                    for (int j = i + 1; j < total && j < i + 16; j++)
                     {
-                        float d = Mathf.Sqrt(sq);
-                        Vector3 push = (diffVec / d) * ((minD - d) * 0.45f);
-                        a.transform.position += push;
-                        b.transform.position -= push;
+                        var b = _activeWolves[j];
+                        Vector3 posB = b.transform.position;
+                        float dx = posB.x - posA.x;
+                        if (dx > maxPairD) break;
+                        float minD = (a.HitRadius + b.HitRadius) * 0.72f;
+                        if (dx > minD) continue;
+
+                        float dz = posB.z - posA.z;
+                        float sq = dx * dx + dz * dz;
+                        if (sq > 0.0001f && sq < minD * minD)
+                        {
+                            float d = Mathf.Sqrt(sq);
+                            Vector3 push = new Vector3(-dx / d, 0f, -dz / d) * ((minD - d) * 0.45f);
+                            posA += push;
+                            posB -= push;
+                            if (posA.sqrMagnitude > maxArenaRSq) posA = posA.normalized * maxArenaR;
+                            if (posB.sqrMagnitude > maxArenaRSq) posB = posB.normalized * maxArenaR;
+                            a.transform.position = posA;
+                            b.transform.position = posB;
+                        }
                     }
                 }
             }
@@ -261,7 +284,7 @@ namespace RedHoodSurvivor
             bool wasAlpha = kind == WolfKind.AlphaBoss;
             bool dropsChest = kind == WolfKind.GrannyMidBoss || kind == WolfKind.GoldenTreasureWolf;
 
-            if (_activeBoss == wolf) _activeBoss = null;
+            if (_activeBoss == wolf) _activeBoss = FindBestActiveBoss();
             _wolfPool.Release(wolf);
 
             if (FeelAndVfxManager.Instance != null)
@@ -292,6 +315,19 @@ namespace RedHoodSurvivor
                     GameLoop.Instance.Win();
                 }
             }
+        }
+
+        WolfEntity FindBestActiveBoss()
+        {
+            WolfEntity fallbackMidBoss = null;
+            for (int i = 0; i < _activeWolves.Count; i++)
+            {
+                var w = _activeWolves[i];
+                if (w == null || w.IsDead || !w.IsBoss) continue;
+                if (w.Kind == WolfKind.AlphaBoss) return w;
+                if (fallbackMidBoss == null) fallbackMidBoss = w;
+            }
+            return fallbackMidBoss;
         }
 
         void UpdateDayToFullMoonLighting(float progress, bool crimsonHard)

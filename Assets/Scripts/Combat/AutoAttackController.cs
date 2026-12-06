@@ -104,7 +104,7 @@ namespace RedHoodSurvivor
         private Transform _auraRingVisual;
         private Renderer _auraRingRenderer;
         private Transform _roseOrbitRoot;
-        private readonly List<Transform> _roseBladeVisuals = new List<Transform>(8);
+        private readonly List<Transform> _roseBladeVisuals = new List<Transform>(12);
 
         void Awake()
         {
@@ -203,7 +203,7 @@ namespace RedHoodSurvivor
             root.transform.localPosition = new Vector3(0f, 0.65f, 0f);
             _roseOrbitRoot = root.transform;
 
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < 12; i++)
             {
                 var blade = new GameObject($"RoseBlade_{i}");
                 blade.transform.SetParent(_roseOrbitRoot, false);

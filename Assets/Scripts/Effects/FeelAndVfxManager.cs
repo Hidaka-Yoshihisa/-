@@ -101,6 +101,7 @@ namespace RedHoodSurvivor
             var main = ps.main;
             main.playOnAwake = false;
             main.loop = false;
+            main.useUnscaledTime = true;
             main.duration = 0.6f;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.32f, 0.55f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(2.2f, 5.2f);
@@ -223,32 +224,22 @@ namespace RedHoodSurvivor
         {
             if (_vfxMeshPool == null) return;
             var fx = _vfxMeshPool.Get();
-            if (_ringFxMat != null)
-            {
-                _ringFxMat.SetColor("_BaseColor", edgeColor);
-                _ringFxMat.SetColor("_CoreColor", coreColor);
-            }
             fx.Play(ProceduralVfxMeshes.GetHollowRing(), _ringFxMat,
                 pos + Vector3.up * 0.14f, Quaternion.identity,
                 new Vector3(startDiameter * 0.5f, 1f, startDiameter * 0.5f),
                 new Vector3(endDiameter * 0.5f, 1f, endDiameter * 0.5f),
-                240f, duration, ReleaseVfxMesh);
+                240f, duration, ReleaseVfxMesh, edgeColor, coreColor);
         }
 
         public void PlayVortexBurst(Vector3 pos, float diameter, Color edgeColor, Color coreColor, float duration = 0.45f)
         {
             if (_vfxMeshPool == null) return;
             var fx = _vfxMeshPool.Get();
-            if (_vortexFxMat != null)
-            {
-                _vortexFxMat.SetColor("_BaseColor", edgeColor);
-                _vortexFxMat.SetColor("_CoreColor", coreColor);
-            }
             fx.Play(ProceduralVfxMeshes.GetTornadoCone(), _vortexFxMat,
                 pos + Vector3.up * 0.05f, Quaternion.identity,
                 new Vector3(diameter * 0.3f, 0.8f, diameter * 0.3f),
                 new Vector3(diameter * 0.65f, 1.55f, diameter * 0.65f),
-                560f, duration, ReleaseVfxMesh);
+                560f, duration, ReleaseVfxMesh, edgeColor, coreColor);
         }
 
         void ReleaseVfxMesh(VfxMeshEffect fx)

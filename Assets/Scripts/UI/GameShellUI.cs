@@ -737,11 +737,14 @@ namespace RedHoodSurvivor
 
             // 1. Title screen (open 3D forest backdrop)
             _titlePanel = CreatePanel("TitlePanel", transform, Vector2.zero, Vector2.one, new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.08f), false, false);
-            var titleScrim = CreatePanel("TitleScrim", _titlePanel.transform, new Vector2(0.18f, 0.66f), new Vector2(0.82f, 0.90f), new Color(Palette.UiPanel.r, Palette.UiPanel.g, Palette.UiPanel.b, 0.80f), true, false);
-            var titleHeading = CreateStyledText("TitleText", titleScrim.transform, "戦闘民族の赤ずきん", 72f, Palette.RedHoodPrimary, TextAlignmentOptions.Center);
-            Stretch(titleHeading.rectTransform, new Vector2(0.05f, 0.36f), new Vector2(0.95f, 0.92f));
-            var titleSub = CreateStyledText("TitleSub", titleScrim.transform, "LITTLE RED FIST  -  3Dローグライトサバイバー", 26f, Palette.AccentXP, TextAlignmentOptions.Center);
-            Stretch(titleSub.rectTransform, new Vector2(0.05f, 0.10f), new Vector2(0.95f, 0.38f));
+            var titleScrim = CreatePanel("TitleScrim", _titlePanel.transform, new Vector2(0.22f, 0.68f), new Vector2(0.78f, 0.94f), new Color(Palette.UiPanel.r, Palette.UiPanel.g, Palette.UiPanel.b, 0.84f), true, false);
+            CreatePanel("TitleAccentTop", titleScrim.transform, new Vector2(0.08f, 0.90f), new Vector2(0.92f, 0.94f), Palette.RedHoodPrimary, false, false);
+            var titleHeading = CreateStyledText("TitleText", titleScrim.transform, "修羅ずきん", 84f, Palette.RedHoodPrimary, TextAlignmentOptions.Center);
+            titleHeading.characterSpacing = 6f;
+            Stretch(titleHeading.rectTransform, new Vector2(0.05f, 0.36f), new Vector2(0.95f, 0.88f));
+            var titleSub = CreateStyledText("TitleSub", titleScrim.transform, "LITTLE RED RAMPAGE", 30f, Palette.AccentEvoGold, TextAlignmentOptions.Center);
+            titleSub.characterSpacing = 5f;
+            Stretch(titleSub.rectTransform, new Vector2(0.05f, 0.10f), new Vector2(0.95f, 0.36f));
 
             var promptScrim = CreatePanel("PromptScrim", _titlePanel.transform, new Vector2(0.22f, 0.14f), new Vector2(0.78f, 0.24f), new Color(Palette.UiPanel.r, Palette.UiPanel.g, Palette.UiPanel.b, 0.76f), true, false);
             _titlePrompt = CreateStyledText("PromptText", promptScrim.transform, "キー入力またはクリックで開始", 28f, Palette.UiText, TextAlignmentOptions.Center);

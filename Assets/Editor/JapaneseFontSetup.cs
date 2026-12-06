@@ -116,7 +116,7 @@ namespace RedHoodSurvivor.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            bool addOk = fontAsset.TryAddCharacters("戦闘民族の赤ずきんおばあちゃんの家百裂パンチラッシュ見切り覚醒！★", out string missing);
+            bool addOk = fontAsset.TryAddCharacters("修羅ずきんLITTLE RED RAMPAGE戦闘民族の赤ずきんおばあちゃんの家百裂パンチラッシュ見切り覚醒！★", out string missing);
             EditorUtility.SetDirty(fontAsset);
             AssetDatabase.SaveAssets();
 

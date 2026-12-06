@@ -287,6 +287,11 @@ namespace RedHoodSurvivor
 
             Vector3 p = transform.position;
             p.y = 0f;
+            float maxR = Mathf.Max(4f, player.ArenaRadius - 0.3f);
+            if (p.sqrMagnitude > maxR * maxR)
+            {
+                p = p.normalized * maxR;
+            }
             transform.position = p;
 
             AnimateGait(dt, Phase == AiPhase.Windup ? 0.2f : 1f, baseScale);

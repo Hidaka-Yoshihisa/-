@@ -110,8 +110,9 @@ namespace RedHoodSurvivor
             rig.ModelRoot = modelGo.transform;
 
             Texture2D normalFace = Resources.Load<Texture2D>("Models/RedHood_FaceTex") ?? ProceduralCharMeshes.GetRedHoodFaceTexture(false);
+            Texture2D awakenedFace = Resources.Load<Texture2D>("Models/RedHood_FaceTex_Awakened") ?? normalFace;
             rig.NormalFaceTex = normalFace;
-            rig.AwakenedFaceTex = normalFace;
+            rig.AwakenedFaceTex = awakenedFace;
 
             Texture2D normalIris = Resources.Load<Texture2D>("Models/RedHood_EyeIris");
             Texture2D awakeIris = Resources.Load<Texture2D>("Models/RedHood_EyeIris_Awakened") ?? normalIris;

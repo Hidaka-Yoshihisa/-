@@ -235,7 +235,7 @@ namespace RedHoodSurvivor
                 {
                     _rig.FaceMaterial.SetTexture("_BaseMap", _faceAwakened ? _rig.AwakenedFaceTex : _rig.NormalFaceTex);
                 }
-                else if (_rig.FaceRenderer != null && _rig.FaceRenderer.sharedMaterial != null)
+                else if (!_rig.UsesSkinnedModel && _rig.FaceRenderer != null && _rig.FaceRenderer.sharedMaterial != null)
                 {
                     _rig.FaceRenderer.sharedMaterial.SetTexture("_BaseMap", ProceduralCharMeshes.GetRedHoodFaceTexture(_faceAwakened));
                 }

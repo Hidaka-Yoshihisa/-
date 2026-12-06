@@ -9,6 +9,8 @@ namespace RedHoodSurvivor
     {
         private static readonly int ProgressProp = Shader.PropertyToID("_Progress");
         private static readonly int AlphaProp = Shader.PropertyToID("_Alpha");
+        private static readonly int BaseColorProp = Shader.PropertyToID("_BaseColor");
+        private static readonly int CoreColorProp = Shader.PropertyToID("_CoreColor");
 
         private MeshFilter _filter;
         private MeshRenderer _renderer;
@@ -20,6 +22,9 @@ namespace RedHoodSurvivor
         private float _duration;
         private float _elapsed;
         private float _baseAlpha;
+        private bool _hasColorOverride;
+        private Color _edgeColor;
+        private Color _coreColor;
         private System.Action<VfxMeshEffect> _onRelease;
 
         void Awake()
@@ -31,7 +36,18 @@ namespace RedHoodSurvivor
             _mpb = new MaterialPropertyBlock();
         }
 
-        public void Play(Mesh mesh, Material mat, Vector3 pos, Quaternion rot, Vector3 startScale, Vector3 endScale, float spinDegPerSec, float duration, System.Action<VfxMeshEffect> onRelease)
+        public void Play(
+            Mesh mesh,
+            Material mat,
+            Vector3 pos,
+            Quaternion rot,
+            Vector3 startScale,
+            Vector3 endScale,
+            float spinDegPerSec,
+            float duration,
+            System.Action<VfxMeshEffect> onRelease,
+            Color? edgeColorOverride = null,
+            Color? coreColorOverride = null)
         {
             _filter.sharedMesh = mesh;
             _renderer.sharedMaterial = mat;
@@ -45,7 +61,11 @@ namespace RedHoodSurvivor
             _duration = Mathf.Max(0.05f, duration);
             _elapsed = 0f;
             _onRelease = onRelease;
+            _hasColorOverride = edgeColorOverride.HasValue || coreColorOverride.HasValue;
+            _edgeColor = edgeColorOverride ?? (mat != null && mat.HasProperty(BaseColorProp) ? mat.GetColor(BaseColorProp) : Color.white);
+            _coreColor = coreColorOverride ?? (mat != null && mat.HasProperty(CoreColorProp) ? mat.GetColor(CoreColorProp) : Color.white);
 
+            if (_mpb != null) _mpb.Clear();
             ApplyProps(0f);
         }
 
@@ -74,9 +94,13 @@ namespace RedHoodSurvivor
         void ApplyProps(float u)
         {
             if (_renderer == null || _mpb == null) return;
-            _renderer.GetPropertyBlock(_mpb);
             _mpb.SetFloat(ProgressProp, u);
             _mpb.SetFloat(AlphaProp, _baseAlpha * (1f - u * u));
+            if (_hasColorOverride)
+            {
+                _mpb.SetColor(BaseColorProp, _edgeColor);
+                _mpb.SetColor(CoreColorProp, _coreColor);
+            }
             _renderer.SetPropertyBlock(_mpb);
         }
     }
